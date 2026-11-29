@@ -65,13 +65,18 @@ async function confirmedAccount({page, origin, inbox, pool}, assignment) {
   return {tab, id:user.id};
 }
 
-async function watch(tab) {
-  await tab.evaluate(async () => {
-    const {supabase} = await import('/src/integrations/supabase/client.ts');
+async function watch(tab, actor) {
+  await tab.evaluate(async actor => {
+    const {supabase,prepareRealtimeSession} = await import('/src/integrations/supabase/client.ts');
+    await prepareRealtimeSession();
+    const session=(await supabase.auth.getSession()).data.session;
+    if (session?.user.id!==actor || supabase.realtime.accessTokenValue!==session.access_token) {
+      throw Error('Expected signed-in identity before native channel join');
+    }
     window.nativeRevisionEvents=[];
     const channel = supabase.channel('native-authorization')
       .on('postgres_changes',{schema:'public',table:'queue_revisions',event:'*'}, event => {
-        window.nativeRevisionEvents.push({site:event.new.location_id, keys:Object.keys(event.new).sort(), oldKeys:Object.keys(event.old ?? {})});
+        window.nativeRevisionEvents.push({site:event.new.location_id, revision:event.new.revision, type:event.eventType, keys:Object.keys(event.new).sort(), oldKeys:Object.keys(event.old ?? {})});
       });
     await new Promise((done,fail) => {
       const timeout = setTimeout(() => fail(Error('Native subscription acknowledgement timed out')), 25000);
@@ -86,7 +91,7 @@ async function watch(tab) {
         }
       });
     });
-  });
+  }, actor);
 }
 
 export async function checkNativeJourney(args) {
@@ -96,16 +101,26 @@ export async function checkNativeJourney(args) {
   const messages = await (await fetch(inbox+'/api/v1/messages')).json();
   assert.equal(messages.total,2);
   console.log('PASS two SMTP confirmations in Mailpit and two password sign-ins through the application');
-  const mixed=await confirmedAccount(args,'mixed');
-  await checkPersonalTicketAndShift({mixed:mixed.tab,staff:staff.tab,staffId:staff.id,origin,pool,ids});
-  await mixed.tab.context().close();
   // The control tightens visibility in this disposable database. A later visible
   // commit on the same subscription is the delivery barrier for the denied one.
   const policy = await pool.query("SELECT format('CREATE POLICY native_control ON public.queue_revisions AS RESTRICTIVE FOR SELECT TO authenticated USING (location_id <> %L::uuid OR auth.uid() = %L::uuid)', $1::uuid,$2::uuid) AS sql",[ids.site,staff.id]);
   await pool.query(policy.rows[0].sql);
+  const mixed=await confirmedAccount(args,'mixed');
+  await checkPersonalTicketAndShift({mixed:mixed.tab,staff:staff.tab,staffId:staff.id,origin,pool,ids});
+  await mixed.tab.context().close();
+  // Validate the policy against the same browser identities before measuring delivery.
+  for (const [actor,expected] of [[staff,true],[visitor,false]]) {
+    const visible=await actor.tab.evaluate(async site=>{
+      const {supabase}=await import('/src/integrations/supabase/client.ts');
+      const {data,error}=await supabase.from('queue_revisions').select('revision').eq('location_id',site);
+      if (error) throw Error('Native policy control read failed');
+      return data.length===1;
+    },ids.site);
+    assert.equal(visible,expected,'Expected caller-specific revision visibility via PostgREST');
+  }
   const other = randomUUID();
   await pool.query("INSERT INTO locations VALUES ($1,'Second Office','Other Lane','open',10,1,0)",[other]);
-  await Promise.all([watch(staff.tab),watch(visitor.tab)]);
+  await Promise.all([watch(staff.tab,staff.id),watch(visitor.tab,visitor.id)]);
   const refreshed = await staff.tab.evaluate(async () => {
     const {supabase} = await import('/src/integrations/supabase/client.ts');
     const before=(await supabase.auth.getSession()).data.session;
@@ -155,7 +170,8 @@ export async function checkNativeJourney(args) {
   const events=async tab=>tab.evaluate(()=>window.nativeRevisionEvents);
   const staffEvents=await events(staff.tab), customerEvents=await events(visitor.tab);
   assert.ok(staffEvents.some(e=>e.site===ids.site));
-  assert.ok(customerEvents.every(e=>e.site!==ids.site));
+  const unexpected=customerEvents.filter(e=>e.site===ids.site).map(e=>[e.type,e.revision]);
+  assert.deepEqual(unexpected,[],'Hidden office revision types and counters observed by visitor');
   for (const event of [...staffEvents,...customerEvents]) {
     assert.deepEqual(event.keys,['location_id','revision']);
     assert.ok(event.oldKeys.every(k=>k==='location_id' || k==='revision'));
@@ -177,6 +193,11 @@ export async function checkNativeJourney(args) {
   await Promise.all([elapsed('serve to staff',servedAt,row.waitFor({state:'detached'})),
     elapsed('serve to signage',servedAt,ticket.waitFor({state:'detached'})),
     elapsed('serve to remote status',servedAt,results.getByText('Service Completed',{exact:true}).waitFor())]);
+  // The same denied subscription must also suppress the service updates. A
+  // later visible update proves its stream advanced beyond the completed call.
+  await pool.query('UPDATE queue_revisions SET revision=revision+1 WHERE location_id=$1',[other]);
+  for (const {tab} of [staff,visitor]) await tab.waitForFunction(id=>window.nativeRevisionEvents.some(e=>e.site===id && e.revision===2),other);
+  assert.equal((await events(visitor.tab)).some(e=>e.site===ids.site),false);
   assert.equal(fallback,0);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM appointments WHERE status='completed'")).rows[0].n,1);
   console.log('PASS committed native WAL delivery, caller-specific RLS suppression and later visible barrier, revision-only payloads and zero fallback probes');

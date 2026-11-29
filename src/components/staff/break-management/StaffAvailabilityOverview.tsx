@@ -22,6 +22,7 @@ export const StaffAvailabilityOverview: React.FC<StaffAvailabilityOverviewProps>
     }
   };
 
+  const coverageLabels = { available: 'Busy', busy: 'Busy', offline: 'Offline', break: 'On Break' };
   return (
     <Card>
       <CardHeader>
@@ -40,7 +41,7 @@ export const StaffAvailabilityOverview: React.FC<StaffAvailabilityOverviewProps>
               </div>
               <div className="text-right">
                 <Badge variant={staff.canCover ? 'secondary' : 'outline'}>
-                  {staff.canCover ? 'Available' : 'Busy'}
+                  {staff.canCover ? 'Available' : coverageLabels[staff.status]}
                 </Badge>
                 <p className="text-xs text-muted-foreground mt-1">
                   Workload: {staff.currentWorkload}

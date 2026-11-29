@@ -15,3 +15,12 @@ export const supabase = createClient<Database>(config.url, config.key, {
   // Detect a half-open socket using the transport heartbeat. This sends no queue reads.
   realtime: { heartbeatIntervalMs: 5000 },
 });
+
+// The pinned client initially uses the publishable key for channel joins.
+// Select the current identity before the first join, including after logout.
+export async function prepareRealtimeSession() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  const token = data.session?.access_token ?? config.key;
+  if (supabase.realtime.accessTokenValue !== token) await supabase.realtime.setAuth(token);
+}

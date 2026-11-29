@@ -1,11 +1,12 @@
 
-export const mapStatusToUnionType = (status: string | null): 'available' | 'busy' | 'break' | 'offline' => {
+export const mapStatusToUnionType = (status: string | null | undefined): 'available' | 'busy' | 'break' | 'offline' => {
   switch (status) {
     case 'available':
-    case 'active':
       return 'available';
+    case 'in_meeting':
     case 'busy':
       return 'busy';
+    case 'on_break':
     case 'break':
       return 'break';
     case 'offline':

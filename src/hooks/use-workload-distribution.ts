@@ -19,6 +19,7 @@ export const useWorkloadDistribution = () => {
       const workload = await fetchWorkloadData();
       setWorkloadData(workload);
     } catch (error) {
+      setWorkloadData([]);
       console.error('Error fetching workload data:', error);
       toast({
         variant: 'destructive',

@@ -1,42 +1,31 @@
-
-import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSmartBreakManagement } from '@/hooks/use-smart-break-management';
-import { ActiveBreakDisplay } from './break-management/ActiveBreakDisplay';
-import { BreakRequestForm } from './break-management/BreakRequestForm';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { checkStaffAvailability } from '@/services/staff-availability';
+import StaffStatusSection from './StaffStatusSection';
 import { StaffAvailabilityOverview } from './break-management/StaffAvailabilityOverview';
 
-export const SmartBreakManagement: React.FC = () => {
+export function SmartBreakManagement() {
+  const { user, roles } = useAuth();
   const { t } = useTranslation();
-  const {
-    currentBreak,
-    availableStaff,
-    isLoading,
-    requestBreak,
-    endBreak,
-    refreshStaffAvailability
-  } = useSmartBreakManagement();
-
-  if (currentBreak?.status === 'active') {
-    return (
-      <ActiveBreakDisplay
-        currentBreak={currentBreak}
-        onEndBreak={endBreak}
-      />
-    );
-  }
+  const coverage = useQuery({
+    queryKey: ['staff-coverage', user?.id],
+    queryFn: () => checkStaffAvailability(user?.id),
+    enabled: !!user,
+    retry: false,
+  });
 
   return (
     <div className="space-y-6">
-      <BreakRequestForm
-        availableStaff={availableStaff}
-        isLoading={isLoading}
-        onRequestBreak={requestBreak}
-      />
-
-      <StaffAvailabilityOverview
-        availableStaff={availableStaff}
-      />
+      {(roles.includes('staff') || roles.includes('admin')) && (
+        <StaffStatusSection onStatusChange={() => coverage.refetch()} />
+      )}
+      {coverage.isError ? <div role="alert">
+        <p>{t('staff.statusFetchError')}</p>
+        <Button onClick={() => coverage.refetch()}>{t('public.booking.retry')}</Button>
+      </div> : coverage.isSuccess ? <StaffAvailabilityOverview availableStaff={coverage.data} />
+        : <p role="status">{t('common.loading')}</p>}
     </div>
   );
-};
+}

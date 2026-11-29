@@ -1,4 +1,4 @@
-import { supabase } from '@/integrations/supabase/client';
+import { prepareRealtimeSession, supabase } from '@/integrations/supabase/client';
 
 export type QueueConnection = 'connecting' | 'live' | 'polling' | 'stale';
 type Listener = (connection: QueueConnection, refresh: boolean) => void;
@@ -19,6 +19,7 @@ function startFeed(locationId: string | undefined) {
   const listeners = new Set<Listener>();
   let connection: QueueConnection = 'connecting';
   let joined = false;
+  let subscribing = false;
   let closed = false;
   let token: string | undefined;
   let failures = 0;
@@ -45,6 +46,7 @@ function startFeed(locationId: string | undefined) {
 
   async function probe() {
     if (closed || joined || !foreground() || request) return;
+    void subscribe();
     const controller = new AbortController();
     request = controller;
     const timeout = setTimeout(() => controller.abort(), 6000);
@@ -104,8 +106,19 @@ function startFeed(locationId: string | undefined) {
     .on('postgres_changes', {
       event: '*', schema: 'public', table: 'queue_revisions',
       ...(locationId && { filter: 'location_id=eq.' + locationId }),
-    }, () => { if (joined && foreground()) announce('live', true); })
-    .subscribe(status => {
+    }, () => { if (joined && foreground()) announce('live', true); });
+
+  async function subscribe() {
+    if (subscribing || closed) return;
+    subscribing = true;
+    try {
+      await prepareRealtimeSession();
+    } catch {
+      subscribing = false; // Retry on the next foreground probe.
+      return;
+    }
+    if (closed) return;
+    channel.subscribe(status => {
       if (closed) return;
       if (status === 'SUBSCRIBED') {
         joined = true;
@@ -121,6 +134,8 @@ function startFeed(locationId: string | undefined) {
         schedule(0);
       }
     });
+  }
+  void subscribe();
 
   return {
     listen(listener: Listener) {

@@ -218,7 +218,7 @@ export const WorkloadDistribution: React.FC = () => {
         <CardContent>
           <div className="space-y-4">
             {workloadData.map((staff) => (
-              <div key={staff.staffId} className="border rounded-lg p-4">
+              <div key={staff.staffId} role="group" aria-label={staff.name} className="border rounded-lg p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-3">
                     <div className={`h-3 w-3 rounded-full ${getStatusColor(staff.status)}`}></div>
@@ -253,9 +253,9 @@ export const WorkloadDistribution: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm">
-                      Next: {staff.nextAvailable ? 
+                      Next: {staff.nextAvailable ?
                         staff.nextAvailable.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
-                        : 'Available now'
+                        : '—'
                       }
                     </span>
                   </div>

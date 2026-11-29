@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 import { watchQueue } from '@/lib/queueRevisionFeed';
-import { supabase } from '@/integrations/supabase/client';
+import { prepareRealtimeSession, supabase } from '@/integrations/supabase/client';
 
 describe('foreground revision fallback', () => {
   let revision: () => void;
@@ -58,6 +58,7 @@ describe('foreground revision fallback', () => {
     const refresh = vi.fn().mockResolvedValue({isError:true});
     const {result, unmount} = renderHook(() => useQueueRefresh(true, 'failure-site', refresh));
     try {
+      await act(() => Promise.resolve());
       act(() => socketStatus('SUBSCRIBED'));
       await act(() => vi.advanceTimersByTimeAsync(100));
       expect(result.current).toBe('stale');
@@ -71,11 +72,23 @@ describe('foreground revision fallback', () => {
     } finally { unmount(); }
   });
 
+  it('waits for session resolution before joining and retries a failed read on the foreground probe', async () => {
+    socketStatus = undefined!;
+    vi.mocked(prepareRealtimeSession).mockRejectedValueOnce(Error('Session unavailable'));
+    check = async () => ({data:'fixture-token',error:null});
+    stop.push(watchQueue('session-site',vi.fn()));
+    await Promise.resolve();
+    expect(socketStatus).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(socketStatus).toBeTypeOf('function');
+  });
+
   it('discards an outstanding probe when the socket rejoins', async () => {
     let finish!: (value: {data:string;error:null}) => void;
     check = () => new Promise(resolve => { finish = resolve; });
     const listener = vi.fn();
     stop.push(watchQueue(undefined,listener));
+    await Promise.resolve();
     socketStatus('CHANNEL_ERROR');
     await vi.advanceTimersByTimeAsync(0);
     expect(count).toBe(1);

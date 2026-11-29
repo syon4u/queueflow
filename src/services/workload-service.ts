@@ -1,27 +1,24 @@
 
 import { supabase } from '@/integrations/supabase/client';
+import { visibleStaffShifts } from './staff-availability';
 import { WorkloadDistribution } from '@/types/workload-distribution';
 import { mapStatusToUnionType } from '@/utils/status-mapping';
 
 export const fetchWorkloadData = async (): Promise<WorkloadDistribution[]> => {
-  // Get all staff members and their current workload using user_profiles view
-  const { data: profiles, error: profileError } = await supabase
-    .from('user_profiles')
-    .select('*')
-    .in('role', ['staff', 'admin']);
+  const profiles = await visibleStaffShifts();
 
-  if (profileError) throw profileError;
-
-  const workloadPromises = (profiles || []).map(async (member) => {
+  const workloadPromises = profiles.map(async (member) => {
     // Get current appointments
-    const { data: appointments } = await supabase
+    const { data: appointments, error } = await supabase
       .from('appointments')
-      .select('*')
+      .select('scheduled_time')
       .eq('staff_id', member.id)
       .in('status', ['checked_in', 'in_progress', 'scheduled'])
       .gte('scheduled_time', new Date().toISOString());
 
+    if (error) throw error;
     const currentLoad = appointments?.length || 0;
+    const status = mapStatusToUnionType(member.availability_status);
     
     // Calculate next available time
     const nextSlot = appointments && appointments.length > 0
@@ -35,8 +32,8 @@ export const fetchWorkloadData = async (): Promise<WorkloadDistribution[]> => {
       capacity: 8, // Max appointments per staff per day
       utilization: Math.round((currentLoad / 8) * 100),
       specialties: ['General'], // Would come from profile data
-      nextAvailable: currentLoad < 3 ? new Date() : nextSlot,
-      status: mapStatusToUnionType(member.status)
+      nextAvailable: status === 'available' ? (currentLoad < 3 ? new Date() : nextSlot) : null,
+      status
     };
   });
 

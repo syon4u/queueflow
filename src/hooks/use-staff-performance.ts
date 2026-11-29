@@ -1,5 +1,7 @@
 
 import { useState, useEffect } from 'react';
+import { mapStatusToUnionType } from '@/utils/status-mapping';
+import { useMyStaffShift } from '@/hooks/use-staff-availability';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -26,27 +28,14 @@ export interface StaffPerformanceMetrics {
   };
 }
 
-const mapStatusToUnionType = (status: string | null): 'available' | 'busy' | 'break' | 'offline' => {
-  switch (status) {
-    case 'available':
-    case 'active':
-      return 'available';
-    case 'busy':
-      return 'busy';
-    case 'break':
-      return 'break';
-    case 'offline':
-    case 'inactive':
-      return 'offline';
-    default:
-      return 'available';
-  }
-};
-
 export const useStaffPerformance = () => {
   const { user } = useAuth();
+  const shift = useMyStaffShift();
   const { toast } = useToast();
-  const [metrics, setMetrics] = useState<StaffPerformanceMetrics>({
+  type Counts = Omit<StaffPerformanceMetrics, 'currentWorkload'> & {
+    currentWorkload: Omit<StaffPerformanceMetrics['currentWorkload'], 'status'>;
+  };
+  const [metrics, setMetrics] = useState<Counts>({
     todayStats: {
       customersServed: 0,
       averageServiceTime: 0,
@@ -62,8 +51,7 @@ export const useStaffPerformance = () => {
     currentWorkload: {
       activeCustomers: 0,
       queueLength: 0,
-      estimatedBacklog: 0,
-      status: 'available'
+      estimatedBacklog: 0
     }
   });
   const [isLoading, setIsLoading] = useState(false);
@@ -161,15 +149,6 @@ export const useStaffPerformance = () => {
 
       if (queueError) throw queueError;
 
-      // Get staff status from profiles table
-      const { data: profileData, error: profileError } = await supabase
-        .from('profiles')
-        .select('status')
-        .eq('id', user.id)
-        .single();
-
-      if (profileError && profileError.code !== 'PGRST116') throw profileError;
-
       setMetrics({
         todayStats: {
           customersServed: servedToday.length,
@@ -187,7 +166,6 @@ export const useStaffPerformance = () => {
           activeCustomers: currentQueue?.filter(a => a.status === 'in_progress').length || 0,
           queueLength: currentQueue?.filter(a => a.status === 'checked_in').length || 0,
           estimatedBacklog: (currentQueue?.length || 0) * 15, // 15 min per customer
-          status: mapStatusToUnionType(profileData?.status)
         }
       });
 
@@ -208,7 +186,8 @@ export const useStaffPerformance = () => {
   }, [user]);
 
   return {
-    metrics,
+    metrics: { ...metrics, currentWorkload: { ...metrics.currentWorkload,
+      status: mapStatusToUnionType(shift.isSuccess ? shift.status : undefined) } },
     isLoading,
     refreshMetrics: fetchPerformanceMetrics
   };

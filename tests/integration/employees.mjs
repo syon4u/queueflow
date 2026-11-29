@@ -115,5 +115,44 @@ export async function checkEmployees({page, origin, pool, ids}) {
   await admin.setViewportSize({width:1024,height:768});
   await reflow(admin,'tablet accounts');
   await admin.context().close();
+  const powerId = randomUUID(), offShift = randomUUID();
+  await pool.query("INSERT INTO profiles(id,first_name,last_name,status) VALUES ($1,'Portal','Observer','active'),($2,'Unstarted','Shift','active')",[powerId,offShift]);
+  await pool.query("INSERT INTO user_roles VALUES ($1,'power_user'),($2,'staff'),($2,'admin')",[powerId,offShift]);
+  await pool.query("UPDATE profiles SET first_name='Working',last_name='Clerk' WHERE id=$1",[ids.staff]);
+  const power = await page('/power-user',powerId);
+  await power.getByRole('button',{name:'Advanced Tools',exact:true}).click();
+  await power.getByText('Offline',{exact:true}).waitFor();
+  await power.getByRole('tab',{name:'Break Management'}).click();
+  const coverage = power.getByRole('tabpanel',{name:'Break Management'});
+  await coverage.getByText('Working Clerk').waitFor();
+  await coverage.locator('div.justify-between').filter({hasText:'Unstarted Shift'}).getByText('Offline',{exact:true}).waitFor();
+  assert.equal(await coverage.getByRole('button',{name:'Set Active'}).count(),0);
+  await power.getByRole('tab',{name:'Workload'}).click();
+  const workload = power.getByRole('tabpanel',{name:'Workload'});
+  const row = name => workload.getByRole('group',{name,exact:true});
+  await row('Working Clerk').getByText('Available',{exact:true}).waitFor();
+  await row('Unstarted Shift').getByText('Offline',{exact:true}).waitFor();
+  assert.equal(await row('Unstarted Shift').count(),1);
+  await workload.getByLabel('Assign to Staff').click();
+  await power.getByRole('option',{name:/Working Clerk/}).waitFor();
+  assert.equal(await power.getByRole('option',{name:/Unstarted Shift/}).count(),0);
+  await power.context().close();
+
+  const self = await page('/power-user',adminId);
+  await self.getByRole('button',{name:'Advanced Tools',exact:true}).click();
+  await self.getByRole('tab',{name:'Break Management'}).click();
+  await self.getByRole('button',{name:'Set Active',exact:true}).click();
+  await self.getByRole('button',{name:'Take Break',exact:true}).click();
+  await self.getByRole('dialog').getByRole('button',{name:/Start .* min break/}).click();
+  await self.getByRole('dialog').waitFor({state:'hidden'});
+  await self.getByRole('tab',{name:'Performance',exact:true}).click();
+  await self.getByText('On Break',{exact:true}).waitFor();
+  await self.getByRole('tab',{name:'Break Management'}).click();
+  await self.getByRole('button',{name:'Set Active',exact:true}).click();
+  await self.getByRole('button',{name:'Take Break',exact:true}).waitFor();
+  assert.deepEqual((await pool.query('SELECT availability_status,status FROM profiles WHERE id=$1',[adminId])).rows,
+    [{availability_status:'available',status:null}]);
+  await self.context().close();
+  console.log('PASS Advanced Tools read explicit shifts for visible staff, deduplicated roles and kept standalone Power User out of self-shift actions');
   console.log('PASS employee keyboard, narrow and tablet reflow, failed break retry and provisioning disabled');
 }

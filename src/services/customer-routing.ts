@@ -28,11 +28,6 @@ export const routeCustomer = (
 
   if (availableStaff.length === 0) {
     routingReason = 'No staff currently available - will be queued';
-    recommendedStaff = workloadData
-      .filter(s => s.status !== 'offline')
-      .sort((a, b) => (a.nextAvailable?.getTime() || 0) - (b.nextAvailable?.getTime() || 0))
-      .slice(0, 2)
-      .map(s => s.staffId);
   } else {
     // Route based on priority and workload
     if (priority === 'urgent' || priority === 'high') {

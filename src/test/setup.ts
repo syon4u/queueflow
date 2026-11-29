@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 // Mock Supabase client
 vi.mock('@/integrations/supabase/client', () => ({
+  prepareRealtimeSession: vi.fn().mockResolvedValue(undefined),
   supabase: {
     auth: {
       getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
