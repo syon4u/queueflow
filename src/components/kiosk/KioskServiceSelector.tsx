@@ -36,12 +36,12 @@ export const KioskServiceSelector: React.FC<KioskServiceSelectorProps> = ({
   };
 
   const serviceColors = [
-    'from-violet-500 to-violet-700',
-    'from-cyan-500 to-cyan-700',
-    'from-rose-500 to-rose-700',
-    'from-amber-500 to-amber-700',
-    'from-lime-500 to-lime-700',
-    'from-fuchsia-500 to-fuchsia-700',
+    'from-violet-800 to-violet-950',
+    'from-cyan-800 to-cyan-950',
+    'from-rose-800 to-rose-950',
+    'from-amber-800 to-amber-950',
+    'from-lime-800 to-lime-950',
+    'from-fuchsia-800 to-fuchsia-950',
   ];
 
   const serviceIcons = [FileText, Zap, Clock, FileText, Zap, Clock];
@@ -86,7 +86,7 @@ export const KioskServiceSelector: React.FC<KioskServiceSelectorProps> = ({
             return (
               <div
                 key={service.id}
-                className={`relative overflow-hidden rounded-2xl shadow-xl transform transition-all duration-300 hover:scale-105 hover:shadow-2xl cursor-pointer bg-gradient-to-br ${serviceColors[index % serviceColors.length]}`}
+                className={`relative overflow-hidden rounded-2xl shadow-xl transform transition-all duration-300 hover:scale-105 hover:shadow-2xl cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-900 bg-gradient-to-br ${serviceColors[index % serviceColors.length]}`}
                 role="button"
                 tabIndex={0}
                 onClick={() => onServiceSelect(service.id)}
@@ -97,7 +97,7 @@ export const KioskServiceSelector: React.FC<KioskServiceSelectorProps> = ({
                   }
                 }}
               >
-                <div className="absolute inset-0 bg-white/10 backdrop-blur-sm"></div>
+                <div className="absolute inset-0"></div>
                 <div className="relative p-8 text-white min-h-[280px] flex flex-col">
                   <div className="flex items-start justify-between mb-6">
                     <div className="w-16 h-16 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">

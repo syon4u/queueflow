@@ -45,7 +45,7 @@ export function UserAdministrationTab() {
   });
   return <section className="space-y-4">
     <h2 className="text-2xl font-bold">User Administration</h2>
-    <p>Review assigned roles and edit profile names. Account provisioning and role changes are unavailable here.</p>
+    <p>Review assigned roles and edit profile names.</p>
     <UserSearchFilters searchTerm={search} roleFilter={role}
       onSearchChange={value => { setSearch(value); setPage(0); }}
       onRoleFilterChange={value => { setRole(value); setPage(0); }} />

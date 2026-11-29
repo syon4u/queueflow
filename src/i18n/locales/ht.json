@@ -159,6 +159,16 @@
     "role": "Manm Pèsonèl"
   },
   "admin": {
+    "accounts": {
+      "title": "Kont",
+      "create": "Kreye yon kont",
+      "description": "Kreye yon kont kliyan ki poko verifye. Kliyan an dwe verifye se kont pa li anvan li konekte.",
+      "email": "Adrès imèl",
+      "created": "Kont lan kreye. Verifikasyon imèl la annatant.",
+      "exists": "Gen yon kont deja ak adrès imèl sa a.",
+      "disabled": "Kreyasyon kont dezaktive.",
+      "unknown": "Nou pa t ka konfime kreyasyon kont lan. Eseye ankò ak menm adrès imèl la."
+    },
     "dashboard": "Tablo Admin",
     "role": "Administratè"
   },
@@ -579,6 +589,7 @@
       "notFoundDescription": "Nou pa t kapab jwenn yon randevou ak enfòmasyon ou bay yo. Tanpri verifye nimewo konfimasyon ou epi eseye ankò.",
       "bookNew": "Pran yon Nouvo Randevou",
       "resultsLabel": "Rezilta eta liy lan",
+      "queueAnnouncement": "Pozisyon {{position}}. Tan datant estime a se {{minutes}} minit.",
       "serviceCompleted": "Sèvis Fini",
       "checkedIn": "Anrejistre",
       "notCheckedIn": "Pa Anrejistre",
@@ -705,6 +716,12 @@
         "checkInTime": "Lè anrejistreman: {{time}}",
         "stayNote": "Tanpri rete nan sal datant lan. N ap rele ou lè se tou pa ou.",
         "print": "Enprime Tikè",
+        "resetNotice": "Tikè a ap efase sou ekran an apre 30 segonn. Chwazi Plis tan pou rekòmanse kontè a.",
+        "moreTime": "Plis tan",
+        "finish": "Fini",
+        "printFailed": "Nou pa t ka ouvri enpresyon an. Konsève kòd konfimasyon an oswa eseye enprime ankò.",
+        "detailsFailed": "Tikè a anrejistre. Nou pa t ka chaje detay liy lan.",
+        "home": "Akèy",
         "newTicket": "Nouvo Tikè ({{seconds}}s)"
       }
     },

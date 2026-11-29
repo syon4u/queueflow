@@ -159,6 +159,16 @@
     "role": "Miembro del Personal"
   },
   "admin": {
+    "accounts": {
+      "title": "Cuentas",
+      "create": "Crear cuenta",
+      "description": "Cree una cuenta de cliente sin verificar. El cliente debe verificar su identidad antes de iniciar sesión.",
+      "email": "Correo electrónico",
+      "created": "Cuenta creada. La verificación del correo está pendiente.",
+      "exists": "Ya existe una cuenta con este correo.",
+      "disabled": "La creación de cuentas está desactivada.",
+      "unknown": "No se pudo confirmar la creación de la cuenta. Vuelva a intentarlo con el mismo correo."
+    },
     "dashboard": "Panel de Administración",
     "role": "Administrador"
   },
@@ -579,6 +589,7 @@
       "notFoundDescription": "No pudimos encontrar una cita con la información proporcionada. Verifica tu número de confirmación e inténtalo de nuevo.",
       "bookNew": "Reservar Nueva Cita",
       "resultsLabel": "Resultados del estado de la fila",
+      "queueAnnouncement": "Posición {{position}}. Espera estimada de {{minutes}} minutos.",
       "serviceCompleted": "Servicio Completado",
       "checkedIn": "Registrado",
       "notCheckedIn": "No Registrado",
@@ -706,6 +717,12 @@
         "checkInTime": "Hora de registro: {{time}}",
         "stayNote": "Permanece en la sala de espera. Te llamaremos cuando sea tu turno.",
         "print": "Imprimir Ticket",
+        "resetNotice": "Este turno se borrará de la pantalla después de 30 segundos. Elija Más tiempo para reiniciar el contador.",
+        "moreTime": "Más tiempo",
+        "finish": "Finalizar",
+        "printFailed": "No se pudo abrir la impresión. Guarde el código de confirmación o vuelva a intentarlo.",
+        "detailsFailed": "Turno guardado. No se pudieron cargar los detalles de la fila.",
+        "home": "Inicio",
         "newTicket": "Nuevo Ticket ({{seconds}}s)"
       }
     },

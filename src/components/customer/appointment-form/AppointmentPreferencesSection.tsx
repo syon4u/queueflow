@@ -7,11 +7,12 @@ import { Calendar } from 'lucide-react';
 import { CustomerAppointmentData } from '@/hooks/customer/useSimpleAppointmentForm';
 
 interface AppointmentPreferencesSectionProps {
+  invalidId?: string;
   formData: CustomerAppointmentData;
   updateField: (field: keyof CustomerAppointmentData, value: string) => void;
 }
 
-const AppointmentPreferencesSection = ({ formData, updateField }: AppointmentPreferencesSectionProps) => {
+const AppointmentPreferencesSection = ({ invalidId, formData, updateField }: AppointmentPreferencesSectionProps) => {
   const { t } = useTranslation();
   return (
     <div className="space-y-4">
@@ -23,7 +24,7 @@ const AppointmentPreferencesSection = ({ formData, updateField }: AppointmentPre
         <div className="space-y-2">
           <Label htmlFor="preferredDate">{t('public.booking.preferences.preferredDate')}</Label>
           <Input
-            id="preferredDate"
+            id="preferredDate" aria-invalid={invalidId === 'preferredDate'} aria-describedby={invalidId === 'preferredDate' ? 'booking-error' : undefined}
             type="date"
             value={formData.preferredDate}
             onChange={(e) => updateField('preferredDate', e.target.value)}
@@ -34,7 +35,7 @@ const AppointmentPreferencesSection = ({ formData, updateField }: AppointmentPre
         <div className="space-y-2">
           <Label htmlFor="preferredTime">{t('public.booking.preferences.preferredTime')}</Label>
           <Input
-            id="preferredTime"
+            id="preferredTime" aria-invalid={invalidId === 'preferredTime'} aria-describedby={invalidId === 'preferredTime' ? 'booking-error' : undefined}
             type="time"
             value={formData.preferredTime}
             onChange={(e) => updateField('preferredTime', e.target.value)}

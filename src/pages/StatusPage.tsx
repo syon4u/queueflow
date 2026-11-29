@@ -100,11 +100,9 @@ const StatusPage: React.FC = () => {
       <div className="max-w-md mx-auto">
         {/* Header */}
         <div className="flex items-center mb-6">
-          <Link to="/" className="mr-3">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
+          <Button asChild variant="ghost" size="icon" className="mr-3">
+            <Link to="/" aria-label={t('public.kiosk.ticket.home')}><ArrowLeft aria-hidden="true" /></Link>
+          </Button>
           <h1 className="text-2xl font-bold text-gray-900">{t('public.status.pageTitle')}</h1>
         </div>
 
@@ -120,6 +118,7 @@ const StatusPage: React.FC = () => {
                 type="button" 
                 variant={lookupMethod === 'confirmation' ? 'default' : 'outline'} 
                 size="sm" 
+                aria-pressed={lookupMethod === 'confirmation'}
                 onClick={() => setLookupMethod('confirmation')} 
                 className="flex-1"
               >
@@ -129,6 +128,7 @@ const StatusPage: React.FC = () => {
                 type="button" 
                 variant={lookupMethod === 'details' ? 'default' : 'outline'} 
                 size="sm" 
+                aria-pressed={lookupMethod === 'details'}
                 onClick={() => setLookupMethod('details')} 
                 className="flex-1"
               >
@@ -143,7 +143,7 @@ const StatusPage: React.FC = () => {
                     {t('public.status.codeLabel')}
                   </label>
                   <Input 
-                    id="confirmation" 
+                    id="confirmation" aria-describedby="code-hint"
                     ref={confirmationInputRef}
                     type="text" 
                     placeholder={t('public.status.codePlaceholder')} 
@@ -151,7 +151,7 @@ const StatusPage: React.FC = () => {
                     onChange={(e) => setConfirmationNumber(e.target.value)} 
                     className="uppercase" 
                   />
-                  <p className="text-xs text-gray-500 mt-1">
+                  <p id="code-hint" className="text-xs text-gray-600 mt-1">
                     {t('public.status.codeHint')}
                   </p>
                 </div>
@@ -196,21 +196,19 @@ const StatusPage: React.FC = () => {
           </CardContent>
         </Card>
 
+        <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {isLoading ? t('public.status.searching') : statusData && !error ? [
+            getStatusText(statusData.status),
+            statusData.position ? t('public.status.queueAnnouncement', { position: statusData.position, minutes: statusData.estimated_wait_time_minutes }) : '',
+          ].filter(Boolean).join('. ') : ''}
+        </p>
         {/* Error Results */}
         {error && (
           <Card className="mt-6 border-red-200 bg-red-50">
             <CardContent className="pt-6">
               <div className="text-center">
-                <XCircle className="h-12 w-12 mx-auto text-red-600 mb-3" />
-                <p className="text-red-800 font-medium mb-2">{t('public.status.notFoundTitle')}</p>
-                <p className="text-red-600 text-sm mb-4">
-                  {t('public.status.notFoundDescription')}
-                </p>
-                <Link to="/customer">
-                  <Button variant="outline" size="sm">
-                    {t('public.status.bookNew')}
-                  </Button>
-                </Link>
+                <p role="alert" className="text-red-800 font-medium mb-2">{error}</p>
+                <Button asChild variant="outline" size="sm"><Link to="/customer">{t('public.status.bookNew')}</Link></Button>
               </div>
             </CardContent>
           </Card>
@@ -218,7 +216,7 @@ const StatusPage: React.FC = () => {
 
         {/* Success Results */}
         {statusData && (
-          <Card className="mt-6 shadow-sm" role="region" aria-live="polite" aria-label={t('public.status.resultsLabel')}>
+          <Card className="mt-6 shadow-sm" role="region" aria-label={t('public.status.resultsLabel')}>
             <CardContent className="pt-6">
               <div className="space-y-6">
                 {/* Check-In Status - Main Focus */}

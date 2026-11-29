@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const require = createRequire(import.meta.url);
+export const issues = [];
+export async function scan(tab, surface) {
+  if (!await tab.evaluate(() => !!window.axe)) await tab.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+  const findings = await tab.evaluate(async () => {
+    const result = await window.axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
+    return result.violations.map(v => ({rule:v.id, controls:v.nodes.map(node => node.target.join(' ') + ' ' + node.html.slice(0,160))}));
+  });
+  if (findings.length) { issues.push({surface,findings}); console.log('Accessibility findings',surface,JSON.stringify(findings)); }
+  else console.log('PASS automated WCAG A/AA scan',surface);
+}
+
+export async function focusError(tab, submit, field) {
+  await submit.press('Enter');
+  await field.evaluate(element => {
+    if (element !== document.activeElement || element.getAttribute('aria-invalid') !== 'true') throw Error('Invalid field must have focus');
+    const id = element.getAttribute('aria-describedby');
+    if (!id || !document.getElementById(id)?.textContent.trim()) throw Error('Invalid field needs a linked explanation');
+  });
+}
+
+export async function checkTicket(kiosk, code) {
+  const print = kiosk.getByRole('button', {name:/Print/});
+  const more = kiosk.getByRole('button', {name:'More time'});
+  await more.press('Enter');
+  await scan(kiosk,'kiosk ticket');
+  const lookupPath = new URL('/rest/v1/rpc/public_find_appointment', kiosk.url()).href;
+  await kiosk.route(lookupPath, route => route.fulfill({ status:503, contentType:'application/json',
+    body:JSON.stringify({message:'Synthetic disconnection'}) }), { times:1 });
+  const recovery = kiosk.getByRole('alert').filter({hasText:/Ticket saved/});
+  await recovery.waitFor({timeout:19000});
+  assert.ok(await kiosk.getByText(code,{exact:false}).first().isVisible());
+  await kiosk.getByRole('button',{name:'Retry',exact:true}).press('Enter');
+  await recovery.waitFor({state:'hidden'});
+  await kiosk.getByRole('status').filter({hasText:'#1'}).waitFor();
+  console.log('PASS saved confirmation remained available during failed kiosk refresh and keyboard retry');
+  await kiosk.evaluate(() => { window.print = () => { throw Error('Synthetic print failure'); }; });
+  await print.press('Enter');
+  await kiosk.getByRole('alert').filter({hasText:/Could not open printing/}).waitFor();
+  await kiosk.getByText(code,{exact:false}).first().waitFor();
+  await kiosk.evaluate(() => { window.print = () => { document.body.dataset.printRequested = 'yes'; }; });
+  await print.press('Enter');
+  assert.equal(await kiosk.locator('body').getAttribute('data-print-requested'),'yes');
+  await kiosk.emulateMedia({media:'print'});
+  assert.equal(await more.isVisible(),false);
+  assert.ok(await kiosk.getByText(code,{exact:false}).first().isVisible());
+  const pdf = await kiosk.pdf();
+  assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+  await kiosk.emulateMedia({media:'screen'});
+  await delay(12000);
+  const renewed = Date.now();
+  await more.press('Enter');
+  await delay(20000);
+  assert.ok(await more.isVisible(),'ticket must survive the original deadline after an extension');
+  await kiosk.getByRole('button', {name:/Synthetic Office/}).waitFor({timeout:16000});
+  const elapsed = Date.now() - renewed;
+  assert.ok(elapsed >= 29000 && elapsed < 36000, 'kiosk reset outside the 30-second interval');
+  assert.equal(await kiosk.getByText(code,{exact:false}).count(),0);
+  assert.equal(await kiosk.getByText('2025550102',{exact:true}).count(),0);
+  assert.ok(await kiosk.evaluate(() => document.activeElement?.matches('h2,h3')));
+  console.log('PASS keyboard print failure and retry, PDF rendering, ticket extension and private reset',elapsed+'ms');
+}
+
+export async function checkLocalizedStatus(page, origin, code) {
+  for (const lang of ['es','ht','pt']) {
+    const catalog = JSON.parse(await readFile(new URL('../../src/i18n/locales/'+lang+'.json',import.meta.url),'utf8')).public;
+    const tab = await page('/status');
+    await tab.evaluate(locale => localStorage.setItem('i18nextLng', locale), lang);
+    await tab.reload();
+    await tab.getByRole('heading',{name:catalog.status.pageTitle,exact:true}).waitFor();
+    assert.equal(await tab.locator('html').getAttribute('lang'),lang);
+    await tab.locator('#confirmation').fill(code);
+    await tab.locator('#confirmation').press('Enter');
+    const phrase = catalog.status.queueAnnouncement.replace('{{position}}','1').replace('{{minutes}}','0');
+    const announcement = tab.getByRole('status').filter({hasText:phrase});
+    await announcement.waitFor();
+    assert.ok((await announcement.ariaSnapshot()).includes(phrase));
+    await tab.goto(origin+'/kiosk');
+    await tab.getByRole('button',{name:/Synthetic Office/}).press('Enter');
+    await tab.getByRole('button',{name:/Short Visit/}).press('Space');
+    await focusError(tab,tab.getByRole('button',{name:catalog.kiosk.customer.generateTicket}),tab.locator('#firstName'));
+    await tab.getByText(catalog.kiosk.customer.validation.firstNameRequired,{exact:true}).waitFor();
+    await tab.goto(origin+'/customer');
+    await focusError(tab,tab.getByRole('button',{name:catalog.booking.submit}),tab.locator('#firstName'));
+    assert.equal(await tab.locator('#booking-error').innerText(),catalog.booking.validation.firstNameRequired);
+    await tab.context().close();
+    console.log('PASS localized booking and kiosk validation, remote status announcement',lang);
+  }
+}

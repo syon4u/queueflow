@@ -34,7 +34,7 @@ export const KioskHeader: React.FC<KioskHeaderProps> = ({ currentStep, onStartOv
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl p-8 border border-blue-100">
+    <div className="bg-white rounded-2xl shadow-xl p-8 border border-blue-100 print:hidden">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-6">
           <div className="flex items-center space-x-4">

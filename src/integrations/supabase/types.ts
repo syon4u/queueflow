@@ -2086,6 +2086,7 @@ export type Database = {
         Returns: Json
       }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
+      set_my_staff_availability: { Args: { p_status: string; p_reason?: string }; Returns: undefined }
       current_account_roles: { Args: never; Returns: string[] }
       get_current_user_role: { Args: never; Returns: string }
       get_user_role: { Args: { user_id: string }; Returns: string }

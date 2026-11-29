@@ -14,21 +14,23 @@ import VisitDetailsSection from './appointment-form/VisitDetailsSection';
 import { Spinner } from '@/components/ui/spinner';
 
 interface SimpleAppointmentFormProps {
+  errorMessage?: string | null;
   /** Resolve false (or throw) when the booking was not created; the caller has already shown the reason. */
   onSubmit: (customerInfo: CustomerAppointmentData) => Promise<boolean | void> | boolean | void;
 }
 
-const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
+const SimpleAppointmentForm = ({ onSubmit, errorMessage }: SimpleAppointmentFormProps) => {
   const { toast } = useToast();
   const { t } = useTranslation();
+  const [issue, setIssue] = useState<{ id: string; message: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   
   const {
     formData,
-    updateField,
+    updateField: updateValue,
     resetForm,
-    validateForm,
+    validationIssue,
     locations,
     locationsLoading,
     locationsError,
@@ -37,30 +39,22 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
     servicesError
   } = useSimpleAppointmentForm();
 
-  console.log('SimpleAppointmentForm - Hook data:', {
-    locationsCount: locations?.length || 0,
-    locationsLoading,
-    locationsError,
-    servicesCount: services?.length || 0,
-    servicesLoading,
-    servicesError,
-    formData
-  });
+  const updateField = (field: keyof CustomerAppointmentData, value: string) => {
+    setIssue(null);
+    updateValue(field, value);
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    
-    
-    const validationError = validateForm();
-    if (validationError) {
-      toast({
-        title: t('public.booking.toast.missingInfo'),
-        description: validationError,
-        variant: 'destructive',
-      });
+    const invalid = validationIssue();
+    const native = e.currentTarget.querySelector<HTMLInputElement>('input:invalid');
+    const field = invalid ?? (native ? { id: native.id, message: native.validationMessage } : null);
+    if (field) {
+      setIssue(field);
+      document.getElementById(field.id)?.focus();
       return;
     }
-
+    setIssue(null);
     setIsSubmitting(true);
     
     try {
@@ -68,11 +62,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
       if (created === false) {
         return;
       }
-      toast({
-        title: t('public.booking.toast.booked'),
-        description: t('public.booking.toast.bookedDescription'),
-      });
-
       resetForm();
     } catch (error) {
       console.error('SimpleAppointmentForm - Submission error:', error);
@@ -190,13 +179,14 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <PersonalInfoSection 
+        <form noValidate onSubmit={handleSubmit} className="space-y-6">
+          {issue && <p role="alert" id="booking-error" className="font-medium text-red-800">{issue.message}</p>}
+          <PersonalInfoSection invalidId={issue?.id}
             formData={formData}
             updateField={updateField}
           />
 
-          <LocationServiceSection 
+          <LocationServiceSection invalidId={issue?.id}
             formData={formData}
             updateField={updateField}
             locations={locations}
@@ -207,7 +197,7 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
             servicesError={servicesError}
           />
 
-          <AppointmentPreferencesSection 
+          <AppointmentPreferencesSection invalidId={issue?.id}
             formData={formData}
             updateField={updateField}
           />
@@ -217,6 +207,10 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
             updateField={updateField}
           />
 
+          {errorMessage && <div role="alert" className="space-y-1 text-red-800">
+            <p className="font-semibold">{t('public.booking.toast.bookingFailed')}</p>
+            <p>{errorMessage}</p>
+          </div>}
           <Button 
             type="submit" 
             className="w-full" 

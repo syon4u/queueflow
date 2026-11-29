@@ -1,5 +1,15 @@
 
 {
+  "accounts": {
+    "title": "Accounts",
+    "create": "Create account",
+    "description": "Create an unverified customer account. The customer must verify ownership before signing in.",
+    "email": "Email address",
+    "created": "Account created. Email verification is pending.",
+    "exists": "An account with this email already exists.",
+    "disabled": "Account provisioning is disabled.",
+    "unknown": "Could not confirm account creation. Retry with the same email address."
+  },
   "dashboard": "Admin Dashboard",
   "managementDescription": "Manage locations, services, staff, and system settings.",
   "locations": "Locations",

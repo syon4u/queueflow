@@ -16,6 +16,7 @@ import { CapacityManagementTab } from './CapacityManagementTab';
 import { CapacityThrottlingTab } from './CapacityThrottlingTab';
 import { QueueFlow2Tab } from './QueueFlow2Tab';
 import { AdminDashboardHeader } from './AdminDashboardHeader';
+import { AccountsTab } from './AccountsTab';
 import { AdminTopNavigation } from './AdminTopNavigation';
 import BackendHealthCheck from './BackendHealthCheck';
 
@@ -108,6 +109,7 @@ export const AdminPage: React.FC = () => {
             <DashboardTab />
           </TabsContent>
           
+          <TabsContent value="accounts"><AccountsTab /></TabsContent>
           <TabsContent value="communication">
             <CommunicationTemplatesTab />
           </TabsContent>

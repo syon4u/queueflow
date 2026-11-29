@@ -37,12 +37,12 @@ export const KioskLocationSelector: React.FC<KioskLocationSelectorProps> = ({
   }
 
   const tileColors = [
-    'from-blue-500 to-blue-700',
-    'from-emerald-500 to-emerald-700',
-    'from-purple-500 to-purple-700',
-    'from-pink-500 to-pink-700',
-    'from-indigo-500 to-indigo-700',
-    'from-teal-500 to-teal-700',
+    'from-blue-800 to-blue-950',
+    'from-emerald-800 to-emerald-950',
+    'from-purple-800 to-purple-950',
+    'from-pink-800 to-pink-950',
+    'from-indigo-800 to-indigo-950',
+    'from-teal-800 to-teal-950',
   ];
 
   return (
@@ -63,7 +63,7 @@ export const KioskLocationSelector: React.FC<KioskLocationSelectorProps> = ({
         {locations.map((location, index) => (
           <div
             key={location.id}
-            className={`relative overflow-hidden rounded-2xl shadow-xl transform transition-all duration-300 hover:scale-105 hover:shadow-2xl cursor-pointer bg-gradient-to-br ${tileColors[index % tileColors.length]}`}
+            className={`relative overflow-hidden rounded-2xl shadow-xl transform transition-all duration-300 hover:scale-105 hover:shadow-2xl cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-blue-900 bg-gradient-to-br ${tileColors[index % tileColors.length]}`}
             role="button"
             tabIndex={0}
             onClick={() => onLocationSelect(location.id)}
@@ -74,7 +74,7 @@ export const KioskLocationSelector: React.FC<KioskLocationSelectorProps> = ({
               }
             }}
           >
-            <div className="absolute inset-0 bg-white/10 backdrop-blur-sm"></div>
+            <div className="absolute inset-0"></div>
             <div className="relative p-8 text-white">
               <div className="flex items-start justify-between mb-6">
                 <div className="w-16 h-16 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">

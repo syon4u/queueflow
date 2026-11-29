@@ -1,12 +1,12 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from '@/components/ui/use-toast';
 import { useBookingRequest } from '@/hooks/useBookingRequest';
 import { getNextBusinessDay } from '@/utils/businessHours';
 import { CustomerAppointmentData } from './useSimpleAppointmentForm';
 
 export const useCustomerAppointmentFlow = () => {
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const bookingRequest = useBookingRequest('booking');
   const { t } = useTranslation();
@@ -14,6 +14,7 @@ export const useCustomerAppointmentFlow = () => {
   /** Books the appointment and returns its confirmation code, or null on failure (after toasting). */
   const createAppointment = async (customerData: CustomerAppointmentData): Promise<string | null> => {
     setIsSubmitting(true);
+    setErrorMessage(null);
 
     try {
       const scheduledDateTime =
@@ -37,11 +38,7 @@ export const useCustomerAppointmentFlow = () => {
     } catch (error) {
       const message = error instanceof Error ? error.message : t('public.booking.toast.createFailed');
       console.error('Appointment creation failed:', error);
-      toast({
-        title: t('public.booking.toast.bookingFailed'),
-        description: message,
-        variant: 'destructive',
-      });
+      setErrorMessage(message);
       return null;
     } finally {
       setIsSubmitting(false);
@@ -50,6 +47,7 @@ export const useCustomerAppointmentFlow = () => {
 
   return {
     createAppointment,
+    errorMessage,
     isSubmitting,
   };
 };

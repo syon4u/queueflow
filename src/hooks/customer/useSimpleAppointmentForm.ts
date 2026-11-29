@@ -67,43 +67,26 @@ export const useSimpleAppointmentForm = () => {
     });
   };
 
-  const validateForm = (): string | null => {
-    if (!formData.firstName.trim()) {
-      return t('public.booking.validation.firstNameRequired');
+  const validationIssue = () => {
+    const required = [
+      ['firstName', 'firstName', 'firstNameRequired'], ['lastName', 'lastName', 'lastNameRequired'],
+      ['phone', 'phone', 'phoneRequired'], ['serviceId', 'service', 'serviceRequired'],
+      ['locationId', 'location', 'locationRequired'], ['preferredDate', 'preferredDate', 'dateRequired'],
+      ['preferredTime', 'preferredTime', 'timeRequired'],
+    ] as const;
+    for (const [field, id, key] of required) {
+      if (!formData[field].trim()) return { id, message: t('public.booking.validation.' + key) };
     }
-
-    if (!formData.lastName.trim()) {
-      return t('public.booking.validation.lastNameRequired');
-    }
-
-    if (!formData.phone.trim()) {
-      return t('public.booking.validation.phoneRequired');
-    }
-
-    if (!formData.locationId) {
-      return t('public.booking.validation.locationRequired');
-    }
-
-    if (!formData.serviceId) {
-      return t('public.booking.validation.serviceRequired');
-    }
-
-    if (!formData.preferredDate) {
-      return t('public.booking.validation.dateRequired');
-    }
-
-    if (!formData.preferredTime) {
-      return t('public.booking.validation.timeRequired');
-    }
-
     return null;
   };
+  const validateForm = () => validationIssue()?.message ?? null;
 
   return {
     formData,
     updateField,
     resetForm,
     validateForm,
+    validationIssue,
     locations,
     services,
     locationsLoading,

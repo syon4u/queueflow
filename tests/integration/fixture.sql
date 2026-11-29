@@ -67,7 +67,8 @@ GRANT SELECT ON user_roles, profiles TO authenticated;
 GRANT SELECT, INSERT ON staff_notification_queue TO authenticated;
 
 CREATE PUBLICATION supabase_realtime FOR TABLE appointments;
-CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb);
+CREATE TABLE auth.users (id uuid PRIMARY KEY, email text UNIQUE, raw_user_meta_data jsonb, raw_app_meta_data jsonb,
+  email_confirmed_at timestamptz);
 
 
 -- Historical profile policies allow self-read, with admin management. Synthetic

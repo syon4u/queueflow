@@ -47,7 +47,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
 
     if (!formData.phone.trim()) {
       newErrors.phone = t('public.kiosk.customer.validation.phoneRequired');
-    } else if (!/^\+?[\d\s-()]+$/.test(formData.phone)) {
+    } else if (!/^\+?[\d\s()-]+$/.test(formData.phone) || formData.phone.replace(/\D/g, '').length < 7) {
       newErrors.phone = t('public.kiosk.customer.validation.phoneInvalid');
     }
 
@@ -56,6 +56,8 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
     }
 
     setErrors(newErrors);
+    const firstInvalid = Object.keys(newErrors)[0];
+    if (firstInvalid) document.getElementById(firstInvalid)?.focus();
     return Object.keys(newErrors).length === 0;
   };
 
@@ -104,7 +106,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-8">
+      <form noValidate onSubmit={handleSubmit} className="space-y-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-3">
             <Label htmlFor="firstName" className="text-xl font-semibold text-gray-700 flex items-center gap-2">
@@ -113,6 +115,9 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
             </Label>
             <Input
               id="firstName"
+              aria-invalid={!!errors.firstName}
+              aria-describedby={errors.firstName ? 'kiosk-firstName-error' : undefined}
+              aria-required="true"
               disabled={isSubmitting}
               type="text"
               value={formData.firstName}
@@ -125,7 +130,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
               placeholder={t('public.kiosk.customer.firstNamePlaceholder')}
             />
             {errors.firstName && (
-              <p className="text-red-500 text-lg font-medium">{errors.firstName}</p>
+              <p id="kiosk-firstName-error" role="alert" className="text-red-800 text-lg font-medium">{errors.firstName}</p>
             )}
           </div>
 
@@ -136,6 +141,9 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
             </Label>
             <Input
               id="lastName"
+              aria-invalid={!!errors.lastName}
+              aria-describedby={errors.lastName ? 'kiosk-lastName-error' : undefined}
+              aria-required="true"
               disabled={isSubmitting}
               type="text"
               value={formData.lastName}
@@ -148,7 +156,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
               placeholder={t('public.kiosk.customer.lastNamePlaceholder')}
             />
             {errors.lastName && (
-              <p className="text-red-500 text-lg font-medium">{errors.lastName}</p>
+              <p id="kiosk-lastName-error" role="alert" className="text-red-800 text-lg font-medium">{errors.lastName}</p>
             )}
           </div>
         </div>
@@ -160,6 +168,9 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
           </Label>
           <Input
             id="phone"
+              aria-invalid={!!errors.phone}
+              aria-describedby={errors.phone ? 'kiosk-phone-error' : undefined}
+              aria-required="true"
             disabled={isSubmitting}
             type="tel"
             value={formData.phone}
@@ -172,7 +183,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
             placeholder="(555) 123-4567"
           />
           {errors.phone && (
-            <p className="text-red-500 text-lg font-medium">{errors.phone}</p>
+            <p id="kiosk-phone-error" role="alert" className="text-red-800 text-lg font-medium">{errors.phone}</p>
           )}
         </div>
 
@@ -183,6 +194,8 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
           </Label>
           <Input
             id="email"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email ? 'kiosk-email-error' : undefined}
             disabled={isSubmitting}
             type="email"
             value={formData.email}
@@ -195,7 +208,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
             placeholder="your.email@example.com"
           />
           {errors.email && (
-            <p className="text-red-500 text-lg font-medium">{errors.email}</p>
+            <p id="kiosk-email-error" role="alert" className="text-red-800 text-lg font-medium">{errors.email}</p>
           )}
         </div>
 

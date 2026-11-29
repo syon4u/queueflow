@@ -395,6 +395,7 @@
     "notFoundDescription": "We couldn't find an appointment with the information provided. Please check your confirmation number and try again.",
     "bookNew": "Book New Appointment",
     "resultsLabel": "Queue status results",
+    "queueAnnouncement": "Position {{position}}. Estimated wait {{minutes}} minutes.",
     "serviceCompleted": "Service Completed",
     "checkedIn": "Checked In",
     "notCheckedIn": "Not Checked In",
@@ -522,6 +523,12 @@
       "checkInTime": "Check-in time: {{time}}",
       "stayNote": "Please stay in the waiting area. You will be called when it's your turn.",
       "print": "Print Ticket",
+      "resetNotice": "This ticket clears after 30 seconds. Choose More time to start the timer again.",
+      "moreTime": "More time",
+      "finish": "Finish",
+      "printFailed": "Could not open printing. Keep the confirmation code or try printing again.",
+      "detailsFailed": "Ticket saved. The queue details could not be loaded.",
+      "home": "Home",
       "newTicket": "New Ticket ({{seconds}}s)"
     }
   },

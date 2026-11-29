@@ -159,6 +159,16 @@
     "role": "Membro da Equipe"
   },
   "admin": {
+    "accounts": {
+      "title": "Contas",
+      "create": "Criar conta",
+      "description": "Crie uma conta de cliente não verificada. O cliente deve comprovar a titularidade antes de entrar.",
+      "email": "Endereço de e-mail",
+      "created": "Conta criada. A verificação de e-mail está pendente.",
+      "exists": "Já existe uma conta com este e-mail.",
+      "disabled": "A criação de contas está desativada.",
+      "unknown": "Não foi possível confirmar a criação da conta. Tente novamente com o mesmo e-mail."
+    },
     "dashboard": "Painel do Administrador",
     "role": "Administrador"
   },
@@ -579,6 +589,7 @@
       "notFoundDescription": "Não encontramos um agendamento com as informações fornecidas. Verifique seu número de confirmação e tente novamente.",
       "bookNew": "Fazer Novo Agendamento",
       "resultsLabel": "Resultados do status da fila",
+      "queueAnnouncement": "Posição {{position}}. Espera estimada de {{minutes}} minutos.",
       "serviceCompleted": "Atendimento Concluído",
       "checkedIn": "Check-in Feito",
       "notCheckedIn": "Sem Check-in",
@@ -705,6 +716,12 @@
         "checkInTime": "Horário do check-in: {{time}}",
         "stayNote": "Permaneça na área de espera. Você será chamado quando for a sua vez.",
         "print": "Imprimir Senha",
+        "resetNotice": "A senha sairá da tela após 30 segundos. Selecione Mais tempo para reiniciar o contador.",
+        "moreTime": "Mais tempo",
+        "finish": "Concluir",
+        "printFailed": "Não foi possível abrir a impressão. Guarde o código de confirmação ou tente imprimir novamente.",
+        "detailsFailed": "Senha salva. Não foi possível carregar os detalhes da fila.",
+        "home": "Início",
         "newTicket": "Nova Senha ({{seconds}}s)"
       }
     },

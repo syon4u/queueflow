@@ -30,6 +30,23 @@ await withCluster(async ({ pool, ids }) => {
   assert.equal(await query('(SELECT count(*)::int FROM user_roles)', [], dual), 0);
   await assert.rejects(query('public.current_account_roles()'), /permission denied/);
   console.log('PASS caller-only roles with direct role-directory reads restricted');
+  for (const assignment of ['customer','manager','power_user']) {
+    const actor = randomUUID();
+    await pool.query('INSERT INTO profiles(id) VALUES ($1)', [actor]);
+    await pool.query('INSERT INTO user_roles VALUES ($1,$2)', [actor,assignment]);
+    await assert.rejects(query('set_my_staff_availability($1)', ['available'], actor), /Staff assignment required/);
+  }
+  await assert.rejects(query('set_my_staff_availability($1)', ['available']), /permission denied/);
+  await assert.rejects(query('set_my_staff_availability($1)', ['admin'], ids.staff), /Invalid availability/);
+  await query('set_my_staff_availability($1,$2)', ['on_break','Fixture'], ids.staff);
+  const beforeRetry = await pool.query('SELECT unavailable_since FROM profiles WHERE id=$1',[ids.staff]);
+  await query('set_my_staff_availability($1,$2)', ['on_break','Fixture'], ids.staff);
+  const afterRetry = await pool.query('SELECT unavailable_since FROM profiles WHERE id=$1',[ids.staff]);
+  assert.deepEqual(afterRetry.rows,beforeRetry.rows);
+  assert.equal((await pool.query('SELECT availability_status FROM profiles WHERE id=$1',[ids.other])).rows[0].availability_status,'available');
+  await query('set_my_staff_availability($1)', ['available'], ids.staff);
+  assert.equal((await pool.query('SELECT unavailable_since FROM profiles WHERE id=$1',[ids.staff])).rows[0].unavailable_since,null);
+  console.log('PASS staff-only self availability, idempotent start and timestamp cleanup');
   const create = (key, name, service = ids.long, walk = false, time = null) => query(
     "public_create_appointment_once($1,$2,'Fixture','5550101000',p_service_id=>$3,p_location_id=>$4,p_check_in=>$5,p_scheduled_time=>$6)",
     [key, name, service, ids.site, walk, time]);
@@ -69,6 +86,10 @@ await withCluster(async ({ pool, ids }) => {
   assert.equal((await board()).capacity.current, 2);
   await assert.rejects(staff(first,'call_customer', null), /permission denied/);
   await assert.rejects(staff(first,'call_customer', randomUUID()), /unavailable/);
+  await query('set_my_staff_availability($1)', ['on_break'], ids.staff);
+  await assert.rejects(staff(first,'call_customer',ids.staff), /Mark yourself available/);
+  await query('set_my_staff_availability($1)', ['available'], ids.staff);
+  await query('set_my_staff_availability($1)', ['available'], dual);
   await assert.rejects(staff(walk,'call_customer',ids.staff), /earlier ticket/);
   await pool.query("ALTER TABLE staff_actions ADD CONSTRAINT synthetic_failure CHECK (action_type <> 'call_customer')");
   await assert.rejects(staff(first,'call_customer',ids.staff), /synthetic_failure/);

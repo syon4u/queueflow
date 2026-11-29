@@ -114,6 +114,7 @@ const SiteHeader: React.FC<SiteHeaderProps> = () => {
                   <Button
                     variant="ghost"
                     size="icon"
+                    aria-label={t('public.layout.menu')}
                     className="bg-white/10 hover:bg-white/20 text-white backdrop-blur-sm"
                   >
                     <Menu className="h-5 w-5" />

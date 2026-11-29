@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
@@ -22,7 +23,9 @@ export const AdminTopNavigation: React.FC<AdminTopNavigationProps> = ({
   activeTab,
   onTabChange
 }) => {
+  const { t } = useTranslation();
   const navigationItems = [
+    { id: 'accounts', label: t('admin.accounts.title'), icon: Shield },
     { id: 'dashboard', label: 'Dashboard', icon: TrendingUp },
     { id: 'advanced-analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'communication', label: 'Communication', icon: MessageSquare },

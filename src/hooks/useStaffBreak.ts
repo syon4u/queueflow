@@ -29,10 +29,9 @@ export function useStaffBreak(onBreakStatusChange: () => void) {
     try {
       const duration = getDuration();
       if (!Number.isFinite(duration) || duration <= 0) throw new Error('Invalid duration');
-      const { error } = await supabase.from('profiles').update({
-        status: 'break', availability_status: 'on_break', unavailable_since: new Date().toISOString(),
-        unavailable_reason: t('staff.breakStartedDescription', { duration }),
-      }).eq('id', user.id).select('id').single();
+      const { error } = await supabase.rpc('set_my_staff_availability', {
+        p_status: 'on_break', p_reason: t('staff.breakStartedDescription', { duration }),
+      });
       if (error) throw error;
       await queries.invalidateQueries({queryKey:['staff-availability', user.id]});
       toast({

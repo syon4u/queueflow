@@ -6,11 +6,12 @@ import { Label } from '@/components/ui/label';
 import { CustomerAppointmentData } from '@/hooks/customer/useSimpleAppointmentForm';
 
 interface PersonalInfoSectionProps {
+  invalidId?: string;
   formData: CustomerAppointmentData;
   updateField: (field: keyof CustomerAppointmentData, value: string) => void;
 }
 
-const PersonalInfoSection = ({ formData, updateField }: PersonalInfoSectionProps) => {
+const PersonalInfoSection = ({ invalidId, formData, updateField }: PersonalInfoSectionProps) => {
   const { t } = useTranslation();
   return (
     <div className="space-y-4">
@@ -19,7 +20,7 @@ const PersonalInfoSection = ({ formData, updateField }: PersonalInfoSectionProps
         <div className="space-y-2">
           <Label htmlFor="firstName">{t('public.booking.personal.firstName')}</Label>
           <Input
-            id="firstName"
+            id="firstName" aria-invalid={invalidId === 'firstName'} aria-describedby={invalidId === 'firstName' ? 'booking-error' : undefined}
             value={formData.firstName}
             onChange={(e) => updateField('firstName', e.target.value)}
             placeholder={t('public.booking.personal.firstNamePlaceholder')}
@@ -29,7 +30,7 @@ const PersonalInfoSection = ({ formData, updateField }: PersonalInfoSectionProps
         <div className="space-y-2">
           <Label htmlFor="lastName">{t('public.booking.personal.lastName')}</Label>
           <Input
-            id="lastName"
+            id="lastName" aria-invalid={invalidId === 'lastName'} aria-describedby={invalidId === 'lastName' ? 'booking-error' : undefined}
             value={formData.lastName}
             onChange={(e) => updateField('lastName', e.target.value)}
             placeholder={t('public.booking.personal.lastNamePlaceholder')}
@@ -42,7 +43,7 @@ const PersonalInfoSection = ({ formData, updateField }: PersonalInfoSectionProps
         <div className="space-y-2">
           <Label htmlFor="phone">{t('public.booking.personal.phone')}</Label>
           <Input
-            id="phone"
+            id="phone" aria-invalid={invalidId === 'phone'} aria-describedby={invalidId === 'phone' ? 'booking-error' : undefined}
             type="tel"
             value={formData.phone}
             onChange={(e) => updateField('phone', e.target.value)}
@@ -53,7 +54,7 @@ const PersonalInfoSection = ({ formData, updateField }: PersonalInfoSectionProps
         <div className="space-y-2">
           <Label htmlFor="email">{t('public.booking.personal.email')}</Label>
           <Input
-            id="email"
+            id="email" aria-invalid={invalidId === 'email'} aria-describedby={invalidId === 'email' ? 'booking-error' : undefined}
             type="email"
             value={formData.email}
             onChange={(e) => updateField('email', e.target.value)}

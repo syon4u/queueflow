@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { checkAccounts } from './accounts.mjs';
+import { scan, issues, focusError, checkTicket, checkLocalizedStatus } from './accessibility.mjs';
 import { queueSockets } from './realtime.mjs';
 import { withCluster, freePort } from './cluster.mjs';
 
@@ -74,6 +76,18 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     }
     const [staff, sign, booking] = await Promise.all([page('/staff', ids.staff), page('/digital-signage?location=' + ids.site), page('/customer')]);
     await staff.getByRole('button', { name: 'Call Next Customer' }).waitFor();
+    // Ordinary staff can change shift availability without editing an account profile.
+    const clerkBreak = staff.getByRole('button', {name:'Take Break',exact:true});
+    await clerkBreak.click();
+    await staff.getByRole('dialog').getByRole('button', {name:/Start .* min break/}).click();
+    await staff.getByRole('dialog').waitFor({state:'hidden'});
+    const shiftState = async () => (await pool.query('SELECT availability_status,status FROM profiles WHERE id=$1',[ids.staff])).rows[0];
+    assert.deepEqual(await shiftState(),{availability_status:'on_break',status:null});
+    await staff.reload();
+    await staff.getByRole('button',{name:'Set Active',exact:true}).click();
+    await clerkBreak.waitFor();
+    assert.deepEqual(await shiftState(),{availability_status:'available',status:null});
+    console.log('PASS ordinary staff break and return across reload, account status untouched');
     const form = booking.locator('form').filter({ has: booking.locator('#firstName') });
     async function fillBooking(tab = booking) {
       const form = tab.locator('form').filter({ has: tab.locator('#firstName') });
@@ -90,6 +104,12 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     }
     assert.equal(await form.locator('label[for="service"]').evaluate(label => label.control?.id), 'service');
     assert.equal(await form.locator('label[for="location"]').evaluate(label => label.control?.id), 'location');
+    if (connected) {
+      await focusError(booking,form.getByRole('button',{name:'Submit Appointment Request'}),form.locator('#firstName'));
+      await form.locator('#firstName').press('Tab');
+      assert.equal(await booking.evaluate(() => document.activeElement.id),'lastName');
+      await scan(booking,'booking error');
+    }
     await fillBooking();
     let lostId;
     await booking.route('**/rpc/public_create_appointment_once', async route => {
@@ -106,6 +126,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     await submit.click();
     const dialog = booking.getByRole('dialog');
     await dialog.waitFor();
+    if (connected) {
+      assert.ok(await dialog.evaluate(el => el.contains(document.activeElement)));
+      assert.match(await dialog.ariaSnapshot(), /APT-[0-9A-F]{8}/);
+      await scan(booking,'booking confirmation');
+    }
     const code = (await dialog.innerText()).match(/APT-[0-9A-F]{8}/)[0];
     assert.equal(code, 'APT-' + lostId.slice(0,8).toUpperCase());
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM appointments')).rows[0].n, 1);
@@ -116,12 +141,26 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     await check.getByRole('button', { name: 'Check Me In' }).click();
     await check.getByText("You're checked in!", { exact: true }).waitFor();
     const statusA = await page('/status');
+    if (connected) {
+      await statusA.getByRole('button',{name:'Name & Phone'}).press('Enter');
+      assert.equal(await statusA.evaluate(() => document.activeElement.id),'lastName');
+      await statusA.getByRole('button',{name:'Confirmation #'}).press('Enter');
+      await statusA.locator('#confirmation').fill('APT-00000000');
+      await statusA.locator('#confirmation').press('Enter');
+      await statusA.getByRole('alert').filter({hasText:/./}).first().waitFor();
+      await scan(statusA,'remote lookup error');
+    }
     await statusA.locator('#confirmation').fill(code);
     await statusA.getByRole('button', { name: 'Find My Status' }).click();
     await statusA.getByText('#1', { exact: true }).waitFor();
     const kiosk = await page('/kiosk');
-    await kiosk.getByRole('button', { name: /Synthetic Office/ }).click();
-    await kiosk.getByRole('button', { name: /Short Visit/ }).click();
+    if (connected) await scan(kiosk,'kiosk locations');
+    await kiosk.getByRole('button', { name: /Synthetic Office/ }).press('Enter');
+    await kiosk.getByRole('button', { name: /Short Visit/ }).press('Space');
+    if (connected) {
+      await focusError(kiosk,kiosk.getByRole('button',{name:'Generate Ticket'}),kiosk.locator('#firstName'));
+      await scan(kiosk,'kiosk form error');
+    }
     await kiosk.locator('#firstName').fill('Beta');
     await kiosk.locator('#lastName').fill('Example');
     await kiosk.locator('#phone').fill('2025550102');
@@ -191,6 +230,10 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     assert.equal(sockets.deliveries > 0, connected);
     console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
     if (connected) {
+      await statusB.getByRole('status').filter({hasText:'Position 1. Estimated wait 0 minutes.'}).waitFor();
+      await checkTicket(kiosk,walk.confirmation_code);
+      await scan(statusB,'remote live status');
+      await checkLocalizedStatus(page,origin,walk.confirmation_code);
       const lookup = await page('/appointment-lookup');
       await lookup.locator('#confirmation').fill(code);
       await lookup.getByRole('button', {name:'Find Appointment',exact:true}).click();
@@ -384,6 +427,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         }
         if (expected === '/performance-report') await tab.getByRole('heading', {name:'Performance Reports'}).first().waitFor();
         if (expected === '/admin') {
+          await checkAccounts({tab,origin,api,pool,actor,staffId:ids.staff,token});
           await tab.getByRole('button', {name:'SMS Commands', exact:true}).first().click();
           await tab.locator('#sms-test-message').fill('CANCEL');
           await tab.getByRole('button', {name:'Test', exact:true}).click();
@@ -402,19 +446,6 @@ await withCluster(async ({ pool, ids, apiUri }) => {
             await design.getByRole('heading', {name:headline, exact:true}).first().waitFor();
             await design.context().close();
           }
-          const shift = await page('/staff', actor);
-          await shift.getByRole('button', {name:'Set Active',exact:true}).click();
-          await shift.getByRole('button', {name:'Take Break',exact:true}).click();
-          await shift.getByRole('dialog').getByRole('button', {name:/Start .* min break/}).click();
-          await shift.getByRole('dialog').waitFor({state:'hidden'});
-          const availability = async () => (await pool.query('SELECT availability_status FROM profiles WHERE id=$1',[actor])).rows[0].availability_status;
-          assert.equal(await availability(),'on_break');
-          await shift.reload();
-          await shift.getByRole('button', {name:'Set Active',exact:true}).click();
-          await shift.getByRole('button', {name:'Take Break',exact:true}).waitFor();
-          assert.equal(await availability(),'available');
-          await shift.context().close();
-          console.log('PASS authorized staff break and return persisted availability used by queue admission');
           const serviceAdmin = await page('/power-user', actor);
           await editDuration(serviceAdmin, true);
           await checkDirectory(serviceAdmin, true);
@@ -424,6 +455,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         await tab.context().close();
       }
     }
+    assert.deepEqual(issues, [], 'Automated WCAG checks');
   } finally {
     await browser?.close();
     await server?.close();

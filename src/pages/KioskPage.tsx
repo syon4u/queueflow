@@ -23,13 +23,14 @@ interface KioskState {
     email?: string;
   } | null;
   appointmentId: string | null;
+  confirmationCode?: string;
 }
 
 const KioskPage = () => {
   const { toast } = useToast();
   const bookingRequest = useBookingRequest('kiosk');
   const { t } = useTranslation();
-  const { locations, services, isLoading } = useAppData();
+  const { locations, services, isLoading } = useAppData({ appointments: false });
   const requestInFlight = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [kioskState, setKioskState] = useState<KioskState>({
@@ -40,26 +41,18 @@ const KioskPage = () => {
     appointmentId: null,
   });
 
-  // Auto-reset kiosk after ticket generation
+  const stepPanel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (kioskState.step === 'ticket' && kioskState.appointmentId) {
-      const timer = setTimeout(() => {
-        setKioskState({
-          step: 'location',
-          selectedLocation: null,
-          selectedService: null,
-          customerData: null,
-          appointmentId: null,
-        });
-      }, 30000); // Reset after 30 seconds
-
-      return () => clearTimeout(timer);
+    const heading = stepPanel.current?.querySelector<HTMLElement>('h2,h3');
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
     }
-  }, [kioskState.step, kioskState.appointmentId]);
+  }, [kioskState.step, isLoading]);
 
   // Filter services by selected location
   const availableServices = services.filter(
-    service => service.location_id === kioskState.selectedLocation
+    service => service.location_id == null || service.location_id === kioskState.selectedLocation
   );
 
   // Filter open locations
@@ -114,13 +107,9 @@ const KioskPage = () => {
         ...prev,
         customerData,
         appointmentId: appointment.appointment_id,
+        confirmationCode: appointment.confirmation_code,
         step: 'ticket',
       }));
-
-      toast({
-        title: t('public.kiosk.toast.success'),
-        description: t('public.kiosk.toast.ticketGenerated'),
-      });
 
     } catch (error) {
       console.error('Error creating appointment:', error);
@@ -168,50 +157,42 @@ const KioskPage = () => {
           startOverDisabled={isSubmitting}
         />
         
-        <div className="mt-10">
+        <div className="mt-10" ref={stepPanel}>
           {kioskState.step === 'location' && (
-            <div className="animate-fade-in">
-              <KioskLocationSelector
-                locations={openLocations}
-                onLocationSelect={handleLocationSelect}
-              />
-            </div>
+            <KioskLocationSelector
+              locations={openLocations}
+              onLocationSelect={handleLocationSelect}
+            />
           )}
           
           {kioskState.step === 'service' && (
-            <div className="animate-fade-in">
-              <KioskServiceSelector
-                services={availableServices}
-                onServiceSelect={handleServiceSelect}
-                onBack={() => setKioskState(prev => ({ ...prev, step: 'location' }))}
-              />
-            </div>
+            <KioskServiceSelector
+              services={availableServices}
+              onServiceSelect={handleServiceSelect}
+              onBack={() => setKioskState(prev => ({ ...prev, step: 'location' }))}
+            />
           )}
           
           {kioskState.step === 'customer' && (
-            <div className="animate-fade-in">
-              <KioskCustomerForm
-                onSubmit={handleCustomerSubmit}
-                isSubmitting={isSubmitting}
-                onBack={() => {
-                  if (!requestInFlight.current) {
-                    setKioskState(prev => ({ ...prev, step: 'service' }));
-                  }
-                }}
-              />
-            </div>
+            <KioskCustomerForm
+              onSubmit={handleCustomerSubmit}
+              isSubmitting={isSubmitting}
+              onBack={() => {
+                if (!requestInFlight.current) {
+                  setKioskState(prev => ({ ...prev, step: 'service' }));
+                }
+              }}
+            />
           )}
           
           {kioskState.step === 'ticket' && kioskState.appointmentId && (
-            <div className="animate-fade-in">
-              <KioskTicketGeneration
-                appointmentId={kioskState.appointmentId}
-                customerData={kioskState.customerData!}
-                locationId={kioskState.selectedLocation!}
-                serviceId={kioskState.selectedService!}
-                onStartOver={handleStartOver}
-              />
-            </div>
+            <KioskTicketGeneration
+              appointmentId={kioskState.appointmentId}
+              confirmationCode={kioskState.confirmationCode!}
+              customerData={kioskState.customerData!}
+              locationId={kioskState.selectedLocation!}
+              onStartOver={handleStartOver}
+            />
           )}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useToast } from "@/hooks/use-toast"
 import {
   Toast,
@@ -9,6 +10,7 @@ import {
 } from "@/components/ui/toast"
 
 export function Toaster() {
+  const { t } = useTranslation();
   const { toasts } = useToast()
 
   return (
@@ -23,7 +25,7 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose />
+            <ToastClose aria-label={t('common.close')} />
           </Toast>
         )
       })}

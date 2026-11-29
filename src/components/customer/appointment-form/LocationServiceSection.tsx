@@ -21,6 +21,7 @@ interface Service {
 }
 
 interface LocationServiceSectionProps {
+  invalidId?: string;
   formData: CustomerAppointmentData;
   updateField: (field: keyof CustomerAppointmentData, value: string) => void;
   locations: Location[];
@@ -31,7 +32,7 @@ interface LocationServiceSectionProps {
   servicesError: string | null;
 }
 
-const LocationServiceSection = ({ 
+const LocationServiceSection = ({ invalidId,
   formData, 
   updateField, 
   locations, 
@@ -127,7 +128,7 @@ const LocationServiceSection = ({
             onValueChange={(value) => updateField('serviceId', value)}
             disabled={servicesLoading}
           >
-            <SelectTrigger id="service">
+            <SelectTrigger id="service" aria-invalid={invalidId === 'service'} aria-describedby={invalidId === 'service' ? 'booking-error' : undefined} aria-required="true">
               <SelectValue placeholder={
                 servicesLoading
                   ? t('public.booking.serviceLocation.loadingServices')
@@ -168,7 +169,7 @@ const LocationServiceSection = ({
             onValueChange={(value) => updateField('locationId', value)}
             disabled={locationsLoading || !formData.serviceId}
           >
-            <SelectTrigger id="location">
+            <SelectTrigger id="location" aria-invalid={invalidId === 'location'} aria-describedby={invalidId === 'location' ? 'booking-error' : undefined} aria-required="true">
               <SelectValue placeholder={
                 locationsLoading
                   ? t('public.booking.serviceLocation.loadingLocations')

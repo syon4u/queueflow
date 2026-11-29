@@ -12,7 +12,7 @@ const CustomerPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [confirmationCode, setConfirmationCode] = useState<string | null>(null);
-  const { createAppointment, isSubmitting } = useCustomerAppointmentFlow();
+  const { createAppointment, errorMessage } = useCustomerAppointmentFlow();
 
   /** Returns true only when the booking was actually created. */
   const handleAppointmentSubmit = async (customerData: CustomerAppointmentData): Promise<boolean> => {
@@ -39,7 +39,7 @@ const CustomerPage = () => {
       <div className="min-h-screen bg-pattern-bubbles bg-gradient-overlay-blue">
         <div className="container mx-auto px-4 py-8">
           <div className="flex justify-center">
-            <SimpleAppointmentForm onSubmit={handleAppointmentSubmit} />
+            <SimpleAppointmentForm onSubmit={handleAppointmentSubmit} errorMessage={errorMessage} />
           </div>
         </div>
       </div>

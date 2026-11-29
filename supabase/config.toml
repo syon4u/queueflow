@@ -23,3 +23,6 @@ verify_jwt = true
 # that signature before it accesses any data.
 [functions.sms-webhook]
 verify_jwt = false
+
+[functions.admin-provision-account]
+verify_jwt = true

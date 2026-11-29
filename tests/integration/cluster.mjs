@@ -1,10 +1,14 @@
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:net';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 
 export async function freePort() {
   const server = createServer();
@@ -15,17 +19,25 @@ export async function freePort() {
 }
 const migrations = new URL('../../supabase/migrations/', import.meta.url);
 const readMigration = name => readFile(new URL(name, migrations), 'utf8');
-export async function withCluster(run) {
+const execute = promisify(execFile);
+async function archiveDigest(file) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(file)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+export async function withCluster(run, verifyRestore) {
   const dir = await mkdtemp(path.join(tmpdir(), 'queueflow-pg-'));
   const port = await freePort();
   const password = randomBytes(32).toString('hex');
-  const cluster = new EmbeddedPostgres({
+  const options = {
     databaseDir: path.join(dir, 'db'), user: 'postgres', password, port,
-    persistent: false, autoRehydrateSymlinks: true,
+    persistent: true, autoRehydrateSymlinks: true,
     postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories='],
     onLog(line) { if (!started && line.includes('FATAL:')) console.error(line); },
-  });
-  const pool = new pg.Pool({ host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres' });
+  };
+  let cluster = new EmbeddedPostgres(options);
+  let pool = new pg.Pool({ host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres' });
   pool.on('error', error => {
     if (!pool.ending) throw new Error(error.message);
   });
@@ -44,6 +56,7 @@ export async function withCluster(run) {
       '20260906195000_staff_actions_grants.sql', '20261129143558_atomic_queue_operations.sql',
       '20261129170309_queue_refresh_signals.sql', '20261129170813_customer_signup_default.sql',
       '20261129173725_verified_sms_commands.sql', '20261129175520_current_account_roles.sql',
+      '20261129182033_staff_self_availability.sql',
     ]) await pool.query(await readMigration(name));
     await pool.query(`CREATE TRIGGER appointment_capacity AFTER INSERT OR UPDATE OR DELETE ON appointments
       FOR EACH ROW EXECUTE FUNCTION public.update_location_capacity()`);
@@ -58,9 +71,29 @@ export async function withCluster(run) {
     }
     const apiPassword = randomBytes(32).toString('hex');
     await pool.query(`ALTER ROLE authenticator PASSWORD '${apiPassword}'`);
-    await run({ pool, ids, apiUri: `postgres://authenticator:${apiPassword}@127.0.0.1:${port}/postgres` });
+    const evidence = await run({ pool, ids, apiUri: `postgres://authenticator:${apiPassword}@127.0.0.1:${port}/postgres` });
+    if (verifyRestore) {
+      await pool.end();
+      await cluster.stop();
+      started = false;
+      const archive = path.join(dir, 'synthetic-pg17.tar');
+      await execute('tar', ['-cf', archive, '-C', options.databaseDir, '.']);
+      const digest = await archiveDigest(archive);
+      const restoreDir = path.join(dir, 'restored');
+      await mkdir(restoreDir, { mode: 0o700 });
+      await execute('tar', ['-xpf', archive, '-C', restoreDir]);
+      if (await archiveDigest(archive) !== digest) throw Error('Backup changed during restore');
+      const restoredPort = await freePort();
+      cluster = new EmbeddedPostgres({ ...options, port: restoredPort, databaseDir: restoreDir });
+      await cluster.start();
+      started = true;
+      pool = new pg.Pool({ host: '127.0.0.1', port: restoredPort, user: 'postgres', password, database: 'postgres' });
+      const directory = await pool.query('SHOW data_directory');
+      if (directory.rows[0].data_directory !== restoreDir) throw Error('Unexpected restore target');
+      await verifyRestore(pool, ids, evidence);
+    }
   } finally {
-    await pool.end();
+    if (!pool.ending) await pool.end();
     if (started) await cluster.stop();
     await rm(dir, { recursive: true, force: true });
   }

@@ -3,16 +3,11 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createHmac, randomUUID } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { edgeHandler } from './edge-runtime.mjs';
 
 const sdk = createRequire(new URL('./integration/package.json', import.meta.url))('twilio');
-const root = fileURLToPath(new URL('../supabase/functions/', import.meta.url));
 function runtime(fn, roles = ['staff'], live = false) {
-  let handler, sends = 0, calls = 0, transport;
+  let sends = 0, calls = 0, transport;
   const token = randomUUID();
   const env = new Map([['SUPABASE_URL', live ? 'https://' + 'diadwozorwkzhexhjfgb' + '.supabase.co' : 'http://127.0.0.1:54321'],
     ['SUPABASE_ANON_KEY', randomUUID()], ['QUEUEFLOW_DELIVERY_MODE','live'],
@@ -41,27 +36,12 @@ function runtime(fn, roles = ['staff'], live = false) {
       },
     };
   }
-  function load(file) {
-    const source = fs.readFileSync(file, 'utf8');
-    const { outputText } = ts.transpileModule(source, { compilerOptions: {module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022} });
-    const exports = {};
-    const serve = fn => { handler = fn; };
-    vm.runInNewContext(outputText, {
-      exports, console, Response, URL, URLSearchParams, Deno:{serve, env:{get:name => env.get(name)}},
-      require(spec) {
-        if (spec.startsWith('.')) return load(path.resolve(path.dirname(file), spec));
-        if (spec.startsWith('https://deno.land/std@') && spec.endsWith('/http/server.ts')) return {serve};
-        if (spec.startsWith('https://esm.sh/@supabase/supabase-js@')) return {createClient};
-        if (spec === 'npm:twilio@6.3.1') return {default:sdk};
-        if (spec.startsWith('npm:resend@')) return { Resend: class {
-          emails = { send: async message => { sends++; transport = message; return {error:{message:'synthetic rejection'}}; } };
-        }};
-        throw Error('Unconfigured module ' + spec);
-      },
-    }, {filename:file});
-    return exports;
-  }
-  load(path.join(root, fn, 'index.ts'));
+  const handler = edgeHandler(fn, env, createClient, {
+    'npm:twilio@6.3.1': {default:sdk},
+    'npm:resend@2.0.0': {Resend: class {
+      emails = { send: async message => { sends++; transport = message; return {error:{message:'synthetic rejection'}}; } };
+    }},
+  });
   return {
     request: (authenticated = true) => handler(new Request('http://localhost/functions/v1/' + fn, {method:'POST',
       headers:authenticated ? {Authorization:'Bearer ' + token} : {},
