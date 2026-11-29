@@ -173,12 +173,13 @@ export async function checkNativeJourney(args) {
   assert.ok((await calling).ok(),'Expected the on-shift clerk to call the waiting ticket');
   const serve=staff.tab.getByRole('button',{name:'Mark Served'});
   await serve.waitFor();
-  await status.getByText('Being Served',{exact:true}).waitFor();
+  const results=status.getByRole('region',{name:'Queue status results'});
+  await results.getByText('Being Served',{exact:true}).waitFor();
   const servedAt=Date.now();
   await serve.click();
   await Promise.all([elapsed('serve to staff',servedAt,row.waitFor({state:'detached'})),
     elapsed('serve to signage',servedAt,ticket.waitFor({state:'detached'})),
-    elapsed('serve to remote status',servedAt,status.getByText('Service Completed',{exact:true}).waitFor())]);
+    elapsed('serve to remote status',servedAt,results.getByText('Service Completed',{exact:true}).waitFor())]);
   assert.equal(fallback,0);
   assert.equal((await pool.query("SELECT count(*)::int AS n FROM appointments WHERE status='completed'")).rows[0].n,1);
   console.log('PASS committed native WAL delivery, caller-specific RLS suppression and later visible barrier, revision-only payloads and zero fallback probes');
