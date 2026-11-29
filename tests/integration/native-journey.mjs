@@ -35,7 +35,12 @@ async function confirmedAccount({page, origin, inbox, pool}, staff) {
   await signup.context().close();
   const {rows:[user]} = await pool.query('SELECT id,email_confirmed_at FROM auth.users WHERE email=$1',[email]);
   assert.ok(user.email_confirmed_at);
-  if (staff) await pool.query("INSERT INTO user_roles VALUES ($1,'staff')",[user.id]);
+  if (staff) {
+    // This journey uses an ordinary clerk. The historical appointment RLS
+    // resolves one role, so adding staff to a customer would test a mixed role.
+    const assigned = await pool.query("UPDATE user_roles SET role='staff' WHERE user_id=$1 AND role='customer'", [user.id]);
+    assert.equal(assigned.rowCount, 1, 'Expected the disposable signup assignment');
+  }
   const tab = await page('/auth');
   await tab.locator('#signin-email').fill(email);
   await tab.locator('#signin-password').fill(password);
@@ -46,6 +51,12 @@ async function confirmedAccount({page, origin, inbox, pool}, staff) {
   if (staff) {
     await tab.goto(origin+'/staff');
     await tab.getByRole('button',{name:'Call Next Customer'}).waitFor();
+    const role = await tab.evaluate(async () => {
+      const {supabase} = await import('/src/integrations/supabase/client.ts');
+      const result = await supabase.rpc('get_current_user_role');
+      return result.error ? null : result.data;
+    });
+    assert.equal(role,'staff','Historical appointment RLS must resolve the fixture as staff');
   }
   return {tab, id:user.id};
 }
