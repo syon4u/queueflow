@@ -91,8 +91,8 @@ export default defineConfig(({ mode, command }) => {
     },
   },
   esbuild: {
-    // Keep console.error/warn; strip debug logging from production bundles.
-    pure: mode === 'production' ? ['console.log', 'console.debug', 'console.info'] : [],
+    // Staging and production builds can both contain records in diagnostic output.
+    pure: command === 'build' ? ['console.log', 'console.debug', 'console.info'] : [],
   },
 });
 });

@@ -18,9 +18,6 @@ const CustomerQueue: React.FC = () => {
   const { customers, getEstimatedWaitTime, stats } = useQueue();
   
   // Debug logging for CustomerQueue
-  console.log('CustomerQueue - customers:', customers);
-  console.log('CustomerQueue - stats:', stats);
-  console.log('CustomerQueue - stats.waitingCustomers:', stats.waitingCustomers);
   
   // Get waiting customers only, ordered by priority then join time
   const waitingCustomers = [...customers]
@@ -34,7 +31,6 @@ const CustomerQueue: React.FC = () => {
       return a.joinedAt.getTime() - b.joinedAt.getTime();
     });
 
-  console.log('CustomerQueue - waitingCustomers filtered count:', waitingCustomers.length);
 
   return (
     <Card className="flex flex-col h-full">

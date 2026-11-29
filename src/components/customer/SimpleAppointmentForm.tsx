@@ -23,7 +23,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
   const { t } = useTranslation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   
-  console.log('SimpleAppointmentForm - Component rendering');
   
   const {
     formData,
@@ -51,11 +50,9 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    console.log('SimpleAppointmentForm - Form submitted:', formData);
     
     const validationError = validateForm();
     if (validationError) {
-      console.log('SimpleAppointmentForm - Validation error:', validationError);
       toast({
         title: t('public.booking.toast.missingInfo'),
         description: validationError,
@@ -65,7 +62,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
     }
 
     setIsSubmitting(true);
-    console.log('SimpleAppointmentForm - Calling onSubmit with:', formData);
     
     try {
       const created = await onSubmit(formData);
@@ -92,7 +88,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
 
   // Show loading state while locations are being fetched
   if (locationsLoading) {
-    console.log('SimpleAppointmentForm - Showing loading state');
     return (
       <Card className="w-full max-w-2xl mx-auto">
         <CardHeader className="text-left">
@@ -116,7 +111,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
 
   // Show error state if locations failed to load
   if (locationsError) {
-    console.log('SimpleAppointmentForm - Showing error state:', locationsError);
     return (
       <Card className="w-full max-w-2xl mx-auto">
         <CardHeader className="text-left">
@@ -151,7 +145,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
 
   // Show message if no locations are available
   if (!locations || locations.length === 0) {
-    console.log('SimpleAppointmentForm - No locations available');
     return (
       <Card className="w-full max-w-2xl mx-auto">
         <CardHeader className="text-left">
@@ -184,7 +177,6 @@ const SimpleAppointmentForm = ({ onSubmit }: SimpleAppointmentFormProps) => {
     );
   }
 
-  console.log('SimpleAppointmentForm - Rendering full form');
 
   return (
     <Card className="w-full max-w-2xl mx-auto">

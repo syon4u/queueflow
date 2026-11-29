@@ -31,8 +31,8 @@ function runtime(fn, roles = ['staff'], live = false) {
     assert.equal(options.global.headers.Authorization, 'Bearer ' + token);
     return {
       auth: {getUser: async supplied => ({data:{user: supplied === token ? {id:'synthetic'} : null}})},
+      rpc: async name => { assert.equal(name, 'current_account_roles'); return {data:roles}; },
       from(table) {
-        if (table === 'user_roles') return {select: () => ({eq: async () => ({data:roles.map(role => ({role}))})})};
         if (table === 'customers') return { select: () => ({eq: () => ({single: async () => ({data:{
           id:'fixture', first_name:'Test', last_name:'Customer', email:'fixture@example.invalid',
         }})})}) };

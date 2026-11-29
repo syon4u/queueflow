@@ -75,14 +75,15 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     const [staff, sign, booking] = await Promise.all([page('/staff', ids.staff), page('/digital-signage?location=' + ids.site), page('/customer')]);
     await staff.getByRole('button', { name: 'Call Next Customer' }).waitFor();
     const form = booking.locator('form').filter({ has: booking.locator('#firstName') });
-    async function fillBooking() {
+    async function fillBooking(tab = booking) {
+      const form = tab.locator('form').filter({ has: tab.locator('#firstName') });
       await form.locator('#firstName').fill('Alpha');
       await form.locator('#lastName').fill('Sample');
       await form.locator('#phone').fill('2025550101');
       await form.getByRole('combobox').first().click();
-      await booking.getByRole('option', { name: /Long Review/ }).click();
+      await tab.getByRole('option', { name: /Long Review/ }).click();
       await form.getByRole('combobox').nth(1).click();
-      await booking.getByRole('option', { name: /Synthetic Office/ }).click();
+      await tab.getByRole('option', { name: /Synthetic Office/ }).click();
       const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0,10);
       await form.locator('#preferredDate').fill(tomorrow);
       await form.locator('#preferredTime').fill('09:00');
@@ -190,6 +191,26 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     assert.equal(sockets.deliveries > 0, connected);
     console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
     if (connected) {
+      const lookup = await page('/appointment-lookup');
+      await lookup.locator('#confirmation').fill(code);
+      await lookup.getByRole('button', {name:'Find Appointment',exact:true}).click();
+      await lookup.getByRole('heading', {name:'Alpha Sample'}).waitFor();
+      await lookup.getByText('Completed', {exact:true}).waitFor();
+      await lookup.context().close();
+      for (const [path, heading] of [
+        ['/pricing','Plans that grow with your queue'], ['/unavailable-fixture','404'],
+        ['/unauthorized','Access Denied'],
+      ]) {
+        const tab = await page(path);
+        await tab.getByRole('heading', {name:heading, exact:true}).first().waitFor();
+        await tab.context().close();
+      }
+      for (const route of ['/new-appointment', '/profile', '/design-system', '/design-system/index']) {
+        const guest = await page(route);
+        await guest.waitForURL(origin + '/auth');
+        await guest.context().close();
+      }
+      console.log('PASS appointment lookup by code, public information routes and signed-in route guards');
       const virtual = await page('/virtual-queue');
       await virtual.locator('#location').click();
       await virtual.getByRole('option', {name:/Synthetic Office/}).click();
@@ -200,8 +221,22 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await virtual.getByRole('button', {name:'Join Virtual Queue'}).click();
       await virtual.getByText('Scheduled', {exact:true}).waitFor();
       assert.equal(await virtual.getByText('#2', {exact:true}).count(), 0);
+      const upcoming = (await pool.query("SELECT a.id FROM appointments a JOIN customers c ON c.id=a.customer_id WHERE c.phone='2025550104' OR c.first_name='Virtual'")).rows;
+      assert.equal(upcoming.length, 1);
+      const screen = sign.context();
+      assert.ok(sockets.subscribed(screen));
+      sockets.interrupt(screen);
+      // Hold board reads during the outage so polling cannot mask a missed event.
+      await sign.route('**/rpc/public_signage_board', req => sockets.subscribed(screen) ? req.continue() : req.abort());
       await virtual.getByRole('button', {name:/Check In/}).click();
       await virtual.getByText('#2', {exact:true}).waitFor();
+      assert.equal(await ticket(sign,upcoming[0].id).count(),0);
+      const restoredAt = Date.now();
+      sockets.resume(screen);
+      while (!sockets.subscribed(screen) && Date.now() - restoredAt < 20000) await delay(50);
+      assert.ok(sockets.subscribed(screen), 'signage must resubscribe');
+      await observed('signage recovered missed ticket after rejoin', Date.now(), () => ticket(sign,upcoming[0].id).waitFor());
+      await sign.unroute('**/rpc/public_signage_board');
       await virtual.getByRole('button', {name:'Leave Queue'}).click();
       await virtual.getByText('Cancelled', {exact:true}).waitFor();
       assert.equal((await pool.query("SELECT count(*) FROM appointments WHERE status='cancelled'")).rows[0].count,'1');
@@ -282,10 +317,37 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         } else {
           await tab.getByText(/Failed to update service/).first().waitFor();
           await dialog.getByLabel('Duration (minutes)').waitFor();
-          await tab.keyboard.press('Escape');
+          await dialog.getByRole('button', {name:'Cancel', exact:true}).click();
+          await dialog.waitFor({state:'hidden'});
         }
         assert.equal((await pool.query('SELECT duration FROM services WHERE id=$1',[ids.long])).rows[0].duration, allowed ? 42 : 37);
         console.log('PASS service editor', allowed ? 'persisted authorized edit' : 'surfaced denied edit without changing duration');
+      }
+      const directoryActor = randomUUID();
+      await pool.query("INSERT INTO profiles(id,email,first_name,last_name,status) VALUES ($1,'directory@example.invalid','Directory','Example','active')",[directoryActor]);
+      await pool.query("INSERT INTO user_roles VALUES ($1,'manager'), ($1,'staff')",[directoryActor]);
+      async function checkDirectory(tab, allowed) {
+        await tab.goto(origin + '/power-user');
+        await tab.getByRole('button', {name:/User Administration/}).first().click();
+        await tab.getByRole('textbox', {name:'Search profiles by email'}).fill('directory@example.invalid');
+        await tab.getByRole('combobox', {name:'Filter by role'}).click();
+        await tab.getByRole('option', {name:'Manager', exact:true}).click();
+        const member = tab.getByRole('row').filter({hasText:'directory@example.invalid'});
+        await member.getByText('manager, staff', {exact:true}).waitFor();
+        assert.equal(await member.count(), 1);
+        await member.getByRole('button', {name:'Edit name'}).click();
+        const dialog = tab.getByRole('dialog');
+        await dialog.getByLabel('First name').fill('Reviewed');
+        await dialog.getByRole('button', {name:'Save name'}).click();
+        if (allowed) await member.getByText('Reviewed Example', {exact:true}).waitFor();
+        else {
+          await dialog.getByRole('alert').filter({hasText:'Could not save'}).waitFor();
+          await tab.keyboard.press('Escape');
+        }
+        const original = await pool.query('SELECT first_name FROM profiles WHERE id=$1',[directoryActor]);
+        assert.equal(original.rows[0].first_name,allowed ? 'Reviewed' : 'Directory');
+        assert.equal((await pool.query('SELECT count(*) FROM user_roles WHERE user_id=$1',[directoryActor])).rows[0].count, '2');
+        console.log('PASS directory shows both roles once, preserves assignments on', allowed ? 'allowed name edit' : 'denied name edit');
       }
       for (const [roles, route, expected] of [
         [['customer'], '/staff', '/'], [['manager'], '/admin', '/performance-report'],
@@ -298,7 +360,28 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         const tab = await page(route, actor);
         await tab.waitForURL(origin + expected);
         if (expected === '/power-user') await tab.getByRole('button', { name: /Services/i }).first().waitFor();
-        if (roles.length === 1 && roles[0] === 'power_user') await editDuration(tab, false);
+        if (roles.length === 1 && roles[0] === 'power_user') {
+          await editDuration(tab, false);
+          await checkDirectory(tab, false);
+        }
+        if (roles.length === 2) {
+          const profile = await page('/profile', actor);
+          for (const role of roles) await profile.getByText(role, {exact:true}).first().waitFor();
+          await profile.context().close();
+          await tab.getByRole('button', {name:'New Appointment',exact:true}).first().click();
+          await tab.waitForURL(origin + '/new-appointment');
+          await fillBooking(tab);
+          await tab.locator('#firstName').fill('Gamma');
+          await tab.locator('#phone').fill('2025550106');
+          await tab.locator('#additionalNotes').fill('Synthetic signed-in booking.');
+          const receipt = tab.waitForResponse(res => res.url().endsWith('/rpc/public_create_appointment_once'));
+          await tab.getByRole('button', {name:'Submit Appointment Request'}).click();
+          const result = await (await receipt).json();
+          await tab.getByRole('dialog').getByText(result.confirmation_code, {exact:true}).waitFor();
+          const saved = await pool.query('SELECT c.first_name, a.notes FROM appointments a JOIN customers c ON a.customer_id=c.id WHERE a.id=$1', [result.appointment_id]);
+          assert.deepEqual(saved.rows, [{first_name:'Gamma', notes:'Synthetic signed-in booking.'}]);
+          console.log('PASS combined-role profile and protected New Appointment quick action stored customer details and returned receipt');
+        }
         if (expected === '/performance-report') await tab.getByRole('heading', {name:'Performance Reports'}).first().waitFor();
         if (expected === '/admin') {
           await tab.getByRole('button', {name:'SMS Commands', exact:true}).first().click();
@@ -314,6 +397,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
           await tab.getByRole('heading', {name:'Summary', exact:true}).waitFor();
           assert.equal(await tab.getByText('Read request succeeded', {exact:true}).count(), 0);
           await tab.getByText('Admin statistics endpoint', {exact:true}).waitFor();
+          for (const [path, headline] of [['/design-system','QueueFlow Design System'],['/design-system/index','Protecting County Consumers']]) {
+            const design = await page(path, actor);
+            await design.getByRole('heading', {name:headline, exact:true}).first().waitFor();
+            await design.context().close();
+          }
           const shift = await page('/staff', actor);
           await shift.getByRole('button', {name:'Set Active',exact:true}).click();
           await shift.getByRole('button', {name:'Take Break',exact:true}).click();
@@ -329,6 +417,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
           console.log('PASS authorized staff break and return persisted availability used by queue admission');
           const serviceAdmin = await page('/power-user', actor);
           await editDuration(serviceAdmin, true);
+          await checkDirectory(serviceAdmin, true);
           await serviceAdmin.context().close();
         }
         console.log('PASS portal', roles.join('+'), route, '->', expected);

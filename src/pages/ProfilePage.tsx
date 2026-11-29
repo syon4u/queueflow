@@ -9,7 +9,7 @@ import { ChangePasswordForm } from '@/components/auth/ChangePasswordForm';
 import { EmailVerificationBanner } from '@/components/auth/EmailVerificationBanner';
 
 const ProfilePage = () => {
-  const { user, role } = useAuth();
+  const { user, roles } = useAuth();
 
   if (!user) {
     return (
@@ -81,10 +81,10 @@ const ProfilePage = () => {
               <div className="flex items-center gap-3">
                 <Shield className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-sm font-medium">Role</p>
-                  <Badge variant={getRoleBadgeVariant(role)} className="mt-1">
-                    {role || 'customer'}
-                  </Badge>
+                  <p className="text-sm font-medium">Roles</p>
+                  <div className="flex flex-wrap gap-1">
+                    {roles.map(role => <Badge key={role} variant={getRoleBadgeVariant(role)}>{role}</Badge>)}
+                  </div>
                 </div>
               </div>
 

@@ -64,7 +64,7 @@ describe('AuthProvider', () => {
     
     // Mock role response
     vi.mocked(supabase.rpc).mockResolvedValueOnce({
-      data: 'customer',
+      data: ['customer'],
       error: null,
       count: null,
       status: 200,
@@ -126,8 +126,7 @@ describe('AuthProvider', () => {
       expect(screen.getByTestId('role').textContent).toBe('customer');
     });
 
-    const tablesQueried = (vi.mocked(supabase.from).mock.calls as unknown as [string][]).map(([table]) => table);
-    const roleLookups = tablesQueried.filter((table) => table === 'user_roles');
+    const roleLookups = vi.mocked(supabase.rpc).mock.calls.filter(([name]) => name === 'current_account_roles');
     expect(roleLookups).toHaveLength(1);
   });
 
@@ -139,14 +138,13 @@ describe('AuthProvider', () => {
       return { data: { subscription: { unsubscribe: vi.fn() } } };
     }) as unknown as typeof supabase.auth.onAuthStateChange);
     const pending = new Promise(resolve => { resolveRoles = resolve; });
-    const eq = vi.fn(() => pending);
-    vi.mocked(supabase.from).mockReturnValueOnce({ select: () => ({ eq }) } as unknown as ReturnType<typeof supabase.from>);
+    vi.mocked(supabase.rpc).mockImplementationOnce(() => pending as unknown as ReturnType<typeof supabase.rpc>);
     render(<AuthProvider><AuthConsumer /></AuthProvider>);
     reactTesting.act(() => emit('SIGNED_IN', { user:{id:'former-employee'} } as Session));
-    await waitFor(() => expect(eq).toHaveBeenCalled());
+    await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('current_account_roles'));
     await reactTesting.act(async () => {
       emit('SIGNED_OUT', null);
-      resolveRoles({ data:[{role:'admin'}] });
+      resolveRoles({ data:['admin'] });
       await pending;
     });
     expect(screen.getByTestId('user')).toHaveTextContent('null');

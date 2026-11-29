@@ -16,7 +16,6 @@ export const useAuditLog = () => {
 
   const logAction = useMutation({
     mutationFn: async (entry: AuditLogEntry) => {
-      console.log('Logging audit action:', entry);
       
       if (!user) {
         console.warn('User not authenticated, skipping audit log');
@@ -42,7 +41,6 @@ export const useAuditLog = () => {
         throw error;
       }
 
-      console.log('Audit action logged successfully');
     }
   });
 

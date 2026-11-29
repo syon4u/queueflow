@@ -26,7 +26,6 @@ export const useAppointmentSubmission = (onAppointmentScheduled: (code: string) 
     }
 
     setIsSubmittingState(true);
-    console.log('useAppointmentSubmission - Creating appointment for new customer:', data);
 
     try {
       // Parse the time and create the scheduled datetime
@@ -65,7 +64,6 @@ export const useAppointmentSubmission = (onAppointmentScheduled: (code: string) 
         throw new Error(`Failed to create customer: ${customerError.message}`);
       }
 
-      console.log('Customer created with confirmation number:', customerData.confirmation_number);
 
       // Create appointment
       const { data: appointmentData, error: appointmentError } = await supabase
@@ -125,7 +123,6 @@ export const useAppointmentSubmission = (onAppointmentScheduled: (code: string) 
     }
 
     setIsSubmittingState(true);
-    console.log('useAppointmentSubmission - Creating appointment for existing customer:', selectedCustomer.id);
 
     try {
       // Parse the time and create the scheduled datetime

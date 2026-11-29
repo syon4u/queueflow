@@ -27,7 +27,6 @@ const StaffAppointmentTable: React.FC<StaffAppointmentTableProps> = ({
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
   const { isLoading, updateAppointmentStatus } = useAppointmentActions(onStatusChange);
   
-  console.log('StaffAppointmentTable - received appointments:', appointments);
   
   const handleOpenReminderDialog = (appointment: Appointment) => {
     setSelectedAppointment(appointment);

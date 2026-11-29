@@ -78,3 +78,14 @@ CREATE POLICY fixture_read_profile ON profiles FOR SELECT TO authenticated
   USING (id = auth.uid() OR public.get_current_user_role() IN ('admin','power_user'));
 CREATE POLICY fixture_admin_profile ON profiles FOR ALL TO authenticated
   USING (public.get_current_user_role() = 'admin');
+
+CREATE VIEW user_profiles WITH (security_invoker = true) AS
+  SELECT p.id, p.first_name, p.last_name, p.email, p.status, ur.role
+  FROM profiles p LEFT JOIN user_roles ur ON p.id = ur.user_id;
+GRANT SELECT ON user_profiles TO authenticated;
+
+-- Reproduce the checked-in directory SELECT boundary. Ordinary staff can read
+-- their assignments through the self-only RPC even when direct SELECT is filtered.
+ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_role_directory ON user_roles FOR SELECT TO authenticated
+  USING (public.get_current_user_role() IN ('admin','power_user'));

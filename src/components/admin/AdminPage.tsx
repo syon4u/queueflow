@@ -33,11 +33,11 @@ const TabFallback = () => (
 
 export const AdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
-  const { role } = useAuth();
+  const { roles } = useAuth();
 
-  const isAdminUser = role === 'admin';
+  const isAdminUser = roles.includes('admin');
 
-  const { data: totalUsers = 0 } = useQuery({
+  const { data: totalProfiles } = useQuery({
     queryKey: ['admin-header-total-users'],
     queryFn: async () => {
       const { count, error } = await supabase.from('profiles').select('*', { count: 'exact', head: true });
@@ -45,22 +45,24 @@ export const AdminPage: React.FC = () => {
       return count || 0;
     },
   });
-  const { data: activeStaff = 0 } = useQuery({
+  const { data: staffAssignments } = useQuery({
     queryKey: ['admin-header-active-staff'],
     queryFn: async () => {
       const { count, error } = await supabase
-        .from('user_roles').select('*', { count: 'exact', head: true }).in('role', ['staff', 'power_user', 'admin']);
+        .from('user_roles').select('*', { count: 'exact', head: true }).eq('role', 'staff');
       if (error) throw error;
       return count || 0;
     },
   });
-  const { data: todayAppointments = 0 } = useQuery({
+  const { data: todayAppointments } = useQuery({
     queryKey: ['admin-header-today-appointments'],
     queryFn: async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const start = new Date();
+      start.setUTCHours(0, 0, 0, 0);
+      const end = new Date(start.getTime() + 86400000);
       const { count, error } = await supabase
         .from('appointments').select('*', { count: 'exact', head: true })
-        .gte('scheduled_time', `${today}T00:00:00`).lt('scheduled_time', `${today}T23:59:59`);
+        .gte('scheduled_time', start.toISOString()).lt('scheduled_time', end.toISOString());
       if (error) throw error;
       return count || 0;
     },
@@ -68,14 +70,6 @@ export const AdminPage: React.FC = () => {
 
   const handleRefresh = () => {
     window.location.reload();
-  };
-
-  const handleNotificationClick = () => {
-    console.log('Notification clicked');
-  };
-
-  const handleSettingsClick = () => {
-    console.log('Settings clicked');
   };
 
   if (!isAdminUser) {
@@ -93,13 +87,11 @@ export const AdminPage: React.FC = () => {
     <div className="space-y-0">
       <div className="p-6">
         <AdminDashboardHeader 
-          systemStatus="healthy"
-          totalUsers={totalUsers}
-          activeStaff={activeStaff}
+          totalProfiles={totalProfiles}
+          staffAssignments={staffAssignments}
           todayAppointments={todayAppointments}
           onRefresh={handleRefresh}
-          onNotificationClick={handleNotificationClick}
-          onSettingsClick={handleSettingsClick}
+          onSettingsClick={() => setActiveTab('settings')}
         />
       </div>
       <AdminTopNavigation activeTab={activeTab} onTabChange={setActiveTab} />

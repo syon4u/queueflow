@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 export async function queueSockets(pool, origin, connected) {
   const db = await pool.connect();
   const clients = new Map();
+  const blocked = new Set();
   let deliveries = 0;
   await db.query(`CREATE FUNCTION notify_test_revision() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN PERFORM pg_notify('test_revision', row_to_json(NEW)::text); RETURN NULL; END $$;
@@ -13,7 +14,7 @@ export async function queueSockets(pool, origin, connected) {
   db.on('notification', ({ payload }) => {
     const record = JSON.parse(payload);
     assert.deepEqual(Object.keys(record).sort(), ['location_id', 'revision']);
-    for (const [ws, channels] of clients) {
+    for (const [ws, { channels }] of clients) {
       for (const [topic, bindings] of channels) {
         const ids = bindings.filter(b => !b.filter || b.filter === 'location_id=eq.' + record.location_id).map(b => b.id);
         if (!ids.length) continue;
@@ -29,11 +30,11 @@ export async function queueSockets(pool, origin, connected) {
     async attach(context) {
       await context.routeWebSocket('**/*', ws => {
         const url = new URL(ws.url());
-        if (url.origin !== origin.replace('http:', 'ws:') || url.pathname !== '/realtime/v1/websocket' || !connected) {
+        if (url.origin !== origin.replace('http:', 'ws:') || url.pathname !== '/realtime/v1/websocket' || !connected || blocked.has(context)) {
           ws.close(); return;
         }
         const channels = new Map();
-        clients.set(ws, channels);
+        clients.set(ws, { context, channels });
         ws.onClose(() => clients.delete(ws));
         ws.onMessage(raw => {
           const { ref, topic, event, payload } = JSON.parse(String(raw));
@@ -48,6 +49,19 @@ export async function queueSockets(pool, origin, connected) {
           if (ref) ws.send(JSON.stringify({ ref, topic, event:'phx_reply', payload:{status:'ok', response} }));
         });
       });
+    },
+    interrupt(context) {
+      blocked.add(context);
+      for (const [ws, client] of clients) {
+        if (client.context !== context) continue;
+        clients.delete(ws);
+        ws.close({code:1012, reason:'Synthetic network interruption'});
+      }
+    },
+    resume(context) { blocked.delete(context); },
+    subscribed(context) {
+      return [...clients.values()].some(client => client.context === context &&
+        [...client.channels.values()].some(bindings => bindings.length > 0));
     },
     get deliveries() { return deliveries; },
     async close() { clients.clear(); await db.query('UNLISTEN *'); db.release(); },

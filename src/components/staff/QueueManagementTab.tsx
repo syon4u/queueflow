@@ -25,9 +25,6 @@ export const QueueManagementTab: React.FC = () => {
   const { user } = useAuth();
   const { customers, updateCustomer, removeCustomer, stats } = useQueue();
 
-  console.log('QueueManagementTab - customers:', customers);
-  console.log('QueueManagementTab - stats:', stats);
-  console.log('QueueManagementTab - stats.waitingCustomers:', stats.waitingCustomers);
 
   // Convert QueueContext customers to the format expected by CustomerCallingSystem
   const formattedCustomers: QueueCustomer[] = customers
@@ -42,10 +39,8 @@ export const QueueManagementTab: React.FC = () => {
       status: 'waiting' as const
     }));
 
-  console.log('QueueManagementTab - formattedCustomers count:', formattedCustomers.length);
 
   const handleCustomerCalled = (customerId: string) => {
-    console.log('Customer called:', customerId);
     updateCustomer(customerId, { 
       status: 'serving',
       calledAt: new Date()
@@ -53,7 +48,6 @@ export const QueueManagementTab: React.FC = () => {
   };
 
   const handleNoShow = (customerId: string) => {
-    console.log('Customer marked as no-show:', customerId);
     updateCustomer(customerId, { status: 'no_show' });
   };
 

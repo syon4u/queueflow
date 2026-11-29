@@ -1,5 +1,6 @@
 
-import React, { useState } from 'react';
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { BaseSidebar } from './BaseSidebar';
 import { 
   Users, 
@@ -10,7 +11,6 @@ import {
   ClipboardList,
   Home,
   Plus,
-  Bell,
   Wrench
 } from 'lucide-react';
 
@@ -80,27 +80,6 @@ const navigationGroups = [
   }
 ];
 
-const quickActions = [
-  {
-    label: 'New Appointment',
-    icon: Plus,
-    onClick: () => {
-      console.log('Create new appointment');
-      // TODO: Implement new appointment creation
-    },
-    iconColor: 'text-blue-600'
-  },
-  {
-    label: 'Send Notification',
-    icon: Bell,
-    onClick: () => {
-      console.log('Send bulk notification');
-      // TODO: Implement bulk notification
-    },
-    iconColor: 'text-green-600'
-  }
-];
-
 interface PowerUserSidebarProps {
   activeItem: string;
   onItemChange: (item: string) => void;
@@ -110,13 +89,14 @@ export const PowerUserSidebar: React.FC<PowerUserSidebarProps> = ({
   activeItem,
   onItemChange
 }) => {
+  const navigate = useNavigate();
   return (
     <BaseSidebar
       title="Power User Portal"
       subtitle="Comprehensive Management Tools"
       userRole="Power User"
       navigationGroups={navigationGroups}
-      quickActions={quickActions}
+      quickActions={[{ label: 'New Appointment', icon: Plus, onClick: () => navigate('/new-appointment'), iconColor: 'text-blue-600' }]}
       activeItem={activeItem}
       onItemChange={onItemChange}
     />

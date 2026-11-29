@@ -22,6 +22,14 @@ await withCluster(async ({ pool, ids }) => {
       throw error;
     } finally { db.release(); }
   }
+  const dual = randomUUID();
+  await pool.query('INSERT INTO profiles(id) VALUES ($1)', [dual]);
+  await pool.query("INSERT INTO user_roles VALUES ($1,'staff'), ($1,'manager')",[dual]);
+  assert.deepEqual(await query('public.current_account_roles()', [], dual), ['manager','staff']);
+  assert.deepEqual(await query('public.current_account_roles()', [], signedUp), ['customer']);
+  assert.equal(await query('(SELECT count(*)::int FROM user_roles)', [], dual), 0);
+  await assert.rejects(query('public.current_account_roles()'), /permission denied/);
+  console.log('PASS caller-only roles with direct role-directory reads restricted');
   const create = (key, name, service = ids.long, walk = false, time = null) => query(
     "public_create_appointment_once($1,$2,'Fixture','5550101000',p_service_id=>$3,p_location_id=>$4,p_check_in=>$5,p_scheduled_time=>$6)",
     [key, name, service, ids.site, walk, time]);

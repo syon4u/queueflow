@@ -16,7 +16,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Typecheck
-        run: npx tsc -p tsconfig.app.json --noEmit
+        run: |
+          npx tsc -p tsconfig.node.json --noEmit
+          npx tsc -p tsconfig.app.json --noEmit
       - name: Lint
         run: npm run lint
       - name: Test
@@ -46,3 +48,5 @@ jobs:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-build-only
           VITE_QUEUEFLOW_TARGET: local
+      - name: Test built service worker and offline recovery
+        run: node tests/integration/pwa.mjs

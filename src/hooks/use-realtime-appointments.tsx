@@ -46,7 +46,6 @@ export const useRealtimeAppointments = (): RealtimeAppointmentsReturn => {
   }, [todaysActiveAppointments]);
 
   const refreshAppointments = () => {
-    console.log('useRealtimeAppointments - Manual refresh triggered');
     refetch();
   };
 

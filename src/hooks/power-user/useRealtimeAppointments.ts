@@ -17,7 +17,6 @@ export const useRealtimeAppointments = () => {
           table: 'appointments'
         },
         (payload) => {
-          console.log('Appointment change detected:', payload);
           
           // Invalidate relevant queries to refresh data
           queryClient.invalidateQueries({ queryKey: ['power-user-stats'] });
@@ -33,7 +32,6 @@ export const useRealtimeAppointments = () => {
           table: 'customer_communications'
         },
         (payload) => {
-          console.log('Communication change detected:', payload);
           queryClient.invalidateQueries({ queryKey: ['sms-stats'] });
         }
       )
@@ -45,7 +43,6 @@ export const useRealtimeAppointments = () => {
           table: 'profiles'
         },
         (payload) => {
-          console.log('Profile change detected:', payload);
           queryClient.invalidateQueries({ queryKey: ['power-user-administration'] });
         }
       )

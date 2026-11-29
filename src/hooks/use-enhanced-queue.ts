@@ -75,7 +75,6 @@ export const useEnhancedQueue = (locationId?: string) => {
           filter: `location_id=eq.${locationId}`
         },
         (payload: RealtimePostgresChangesPayload<AppointmentRow>) => {
-          console.log('Queue update received:', payload);
           handleRealtimeUpdate(payload);
         }
       )

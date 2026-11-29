@@ -20,10 +20,10 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const roleOrder: UserRoleType[] = ['admin', 'power_user', 'staff', 'manager', 'customer'];
 
-async function fetchRoles(userId: string): Promise<UserRoleType[]> {
-  const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
+async function fetchRoles(): Promise<UserRoleType[]> {
+  const { data, error } = await supabase.rpc('current_account_roles');
   if (error) throw error;
-  const assigned = roleOrder.filter(role => data?.some(row => row.role === role));
+  const assigned = roleOrder.filter(role => data?.includes(role));
   return assigned.length ? assigned : ['customer'];
 }
 
@@ -55,7 +55,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setRoles([]);
         setLoading(true);
         // Leave the auth callback before starting another Supabase request.
-        cache = { id, pending: new Promise<void>(resolve => setTimeout(resolve, 0)).then(() => fetchRoles(id)) };
+        cache = { id, pending: new Promise<void>(resolve => setTimeout(resolve, 0)).then(fetchRoles) };
       }
       cache.pending.then(assigned => {
         if (version === generation.current) setRoles(assigned);
@@ -148,7 +148,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     signOut,
   };
 
-  console.log('AuthProvider render - user:', user?.id, 'role:', role, 'loading:', loading);
 
   return (
     <AuthContext.Provider value={value}>

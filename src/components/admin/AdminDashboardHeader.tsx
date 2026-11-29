@@ -1,52 +1,28 @@
 
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Bell, Settings, RefreshCw, Shield, Users, UserCheck, Calendar, Activity } from 'lucide-react';
+import { Settings, RefreshCw, Shield, Users, UserCheck, Calendar, Activity } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Breadcrumb from '@/components/navigation/Breadcrumb';
 
 interface AdminDashboardHeaderProps {
-  systemStatus: 'healthy' | 'warning' | 'error';
-  totalUsers: number;
-  activeStaff: number;
-  todayAppointments: number;
+  totalProfiles: number | undefined;
+  staffAssignments: number | undefined;
+  todayAppointments: number | undefined;
   onRefresh: () => void;
-  onNotificationClick: () => void;
   onSettingsClick: () => void;
 }
 
 export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
-  systemStatus,
-  totalUsers,
-  activeStaff,
+  totalProfiles,
+  staffAssignments,
   todayAppointments,
   onRefresh,
-  onNotificationClick,
   onSettingsClick
 }) => {
   const { t } = useTranslation();
-
-  // Debug logging for AdminDashboardHeader
-  console.log('AdminDashboardHeader - Props received:');
-  console.log('AdminDashboardHeader - systemStatus:', systemStatus);
-  console.log('AdminDashboardHeader - totalUsers:', totalUsers);
-  console.log('AdminDashboardHeader - activeStaff:', activeStaff);
-  console.log('AdminDashboardHeader - todayAppointments:', todayAppointments);
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'healthy':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'warning':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
-      case 'error':
-        return 'bg-red-100 text-red-800 border-red-200';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -73,10 +49,7 @@ export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-          <Button variant="outline" size="sm" onClick={onNotificationClick}>
-            <Bell className="h-4 w-4" />
-          </Button>
-          <Button variant="outline" size="sm" onClick={onSettingsClick}>
+          <Button variant="outline" size="sm" aria-label="Open system settings" onClick={onSettingsClick}>
             <Settings className="h-4 w-4" />
           </Button>
         </div>
@@ -89,9 +62,7 @@ export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-600">System Status</p>
-                <Badge className={`mt-1 ${getStatusColor(systemStatus)}`}>
-                  {systemStatus.charAt(0).toUpperCase() + systemStatus.slice(1)}
-                </Badge>
+                <Link className="underline" to="/backend-health">View health checks</Link>
               </div>
               <Activity className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -102,8 +73,8 @@ export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">Total Users</p>
-                <div className="text-2xl font-bold text-blue-600">{totalUsers}</div>
+                <p className="text-sm font-medium text-gray-600">Profiles</p>
+                <div className="text-2xl font-bold text-blue-600">{totalProfiles ?? '—'}</div>
               </div>
               <Users className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -114,8 +85,8 @@ export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">Active Staff</p>
-                <div className="text-2xl font-bold text-green-600">{activeStaff}</div>
+                <p className="text-sm font-medium text-gray-600">Staff role assignments</p>
+                <div className="text-2xl font-bold text-green-600">{staffAssignments ?? '—'}</div>
               </div>
               <UserCheck className="h-4 w-4 text-muted-foreground" />
             </div>
@@ -126,8 +97,8 @@ export const AdminDashboardHeader: React.FC<AdminDashboardHeaderProps> = ({
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600">Today's Appointments</p>
-                <div className="text-2xl font-bold text-amber-600">{todayAppointments}</div>
+                <p className="text-sm font-medium text-gray-600">Today's appointments (UTC)</p>
+                <div className="text-2xl font-bold text-amber-600">{todayAppointments ?? '—'}</div>
               </div>
               <Calendar className="h-4 w-4 text-muted-foreground" />
             </div>

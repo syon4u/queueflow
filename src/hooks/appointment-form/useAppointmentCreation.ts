@@ -50,7 +50,6 @@ export function useAppointmentCreation() {
 
   const createAppointmentMutation = useMutation({
     mutationFn: async (appointmentData: AppointmentFormData) => {
-      console.log('Creating appointment with data:', appointmentData);
 
       // Check capacity before creating appointment
       const { data: capacityCheck, error: capacityError } = await supabase.rpc('check_location_capacity', {
@@ -93,7 +92,6 @@ export function useAppointmentCreation() {
       return data;
     },
     onSuccess: (data) => {
-      console.log('Appointment created successfully:', data);
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
       queryClient.invalidateQueries({ queryKey: ['capacity-status'] });
       toast({

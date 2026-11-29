@@ -2086,6 +2086,7 @@ export type Database = {
         Returns: Json
       }
       get_admin_dashboard_stats: { Args: never; Returns: Json }
+      current_account_roles: { Args: never; Returns: string[] }
       get_current_user_role: { Args: never; Returns: string }
       get_user_role: { Args: { user_id: string }; Returns: string }
       get_users_with_roles: {

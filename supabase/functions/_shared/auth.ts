@@ -49,10 +49,7 @@ export function withAuth(handler: (req: Request, ctx: AuthContext) => Promise<Re
       }
 
       // Get user roles from database
-      const { data: userRoles, error: rolesError } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', user.id)
+      const { data: assigned, error: rolesError } = await supabase.rpc('current_account_roles');
 
       if (rolesError) {
         console.error('Error fetching user roles:', rolesError)
@@ -62,7 +59,7 @@ export function withAuth(handler: (req: Request, ctx: AuthContext) => Promise<Re
         )
       }
 
-      const roles = userRoles?.map(row => row.role) ?? [];
+      const roles: string[] = Array.isArray(assigned) ? assigned : [];
       if (allowedRoles && !allowedRoles.some(role => roles.includes(role))) {
         return Response.json({ error: 'Forbidden' }, { status: 403, headers: corsHeaders });
       }

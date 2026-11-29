@@ -30,7 +30,6 @@ const AdminPage = React.lazy(() => import('@/pages/AdminPage'));
 const StaffPage = React.lazy(() => import('@/pages/StaffPage'));
 const PowerUserPage = React.lazy(() => import('@/pages/PowerUserPage'));
 const ProfilePage = React.lazy(() => import('@/pages/ProfilePage'));
-const NewAppointmentPage = React.lazy(() => import('@/pages/NewAppointmentPage'));
 const PerformanceReportPage = React.lazy(() => import('@/pages/PerformanceReportPage'));
 const BackendHealthPage = React.lazy(() => import('@/pages/BackendHealthPage'));
 
@@ -88,7 +87,7 @@ function App() {
                 
                 <Route path="/new-appointment" element={
                   <ProtectedRoute>
-                    <NewAppointmentPage />
+                    <CustomerPage />
                   </ProtectedRoute>
                 } />
                 
