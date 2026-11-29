@@ -29,12 +29,13 @@ const PerformanceReportPage = () => {
   const [timeRange, setTimeRange] = useState('week');
   
   // Use the custom hooks for performance metrics
-  const { data: staffMetrics, isLoading: staffLoading } = useStaffMetrics(timeRange);
-  const { data: serviceMetrics, isLoading: serviceLoading } = useServiceMetrics(timeRange);
-  const { data: dailyMetrics, isLoading: dailyLoading } = useDailyMetrics(timeRange);
+  const { data: staffMetrics, isLoading: staffLoading, isError: staffFailed, refetch: retryStaff } = useStaffMetrics(timeRange);
+  const { data: serviceMetrics, isLoading: serviceLoading, isError: serviceFailed, refetch: retryService } = useServiceMetrics(timeRange);
+  const { data: dailyMetrics, isLoading: dailyLoading, isError: dailyFailed, refetch: retryDaily } = useDailyMetrics(timeRange);
 
-  // Download report as CSV
-  const downloadReportCSV = () => {
+  const failed = staffFailed || dailyFailed || serviceFailed;
+  const downloadReport = () => {
+    if (failed || staffLoading || dailyLoading || serviceLoading) return;
     // Combine all metrics data
     const combinedData = {
       staff: staffMetrics || [],
@@ -42,7 +43,6 @@ const PerformanceReportPage = () => {
       daily: dailyMetrics || []
     };
 
-    // Convert to CSV format
     const jsonString = JSON.stringify(combinedData);
     const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -54,6 +54,7 @@ const PerformanceReportPage = () => {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
     
     toast({
       title: 'Report Downloaded',
@@ -140,8 +141,8 @@ const PerformanceReportPage = () => {
                 <PerformanceHeader 
                   timeRange={timeRange}
                   setTimeRange={setTimeRange}
-                  isLoading={isLoading}
-                  onDownload={downloadReportCSV}
+                  isLoading={isLoading || failed}
+                  onDownload={downloadReport}
                 />
               </div>
             </CardHeader>
@@ -179,7 +180,12 @@ const PerformanceReportPage = () => {
               
               <CardContent>
                 <ScrollArea className="h-[calc(100vh-300px)] pr-4">
-                  {isLoading ? (
+                  {failed ? (
+                    <div role="alert" className="p-6">
+                      <p>Some report data could not be loaded.</p>
+                      <Button variant="outline" onClick={() => { void retryStaff(); void retryService(); void retryDaily(); }}>Retry</Button>
+                    </div>
+                  ) : isLoading ? (
                     <div className="flex justify-center py-12">
                       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-bc-blue"></div>
                     </div>

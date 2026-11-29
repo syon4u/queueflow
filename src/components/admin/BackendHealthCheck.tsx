@@ -39,7 +39,7 @@ const BackendHealthCheck: React.FC = () => {
     // 1. Test Supabase Connection
     updateResult('Supabase Connection', 'loading', 'Testing connection...');
     try {
-      const { data, error } = await supabase.from('locations').select('count').limit(1);
+      const { data, error } = await supabase.from('locations').select('id', { head: true }).limit(1);
       if (error) throw error;
       updateResult('Supabase Connection', 'success', 'Connected successfully');
     } catch (error) {
@@ -72,7 +72,7 @@ const BackendHealthCheck: React.FC = () => {
     for (const { name, table } of tableChecks) {
       updateResult(`Table: ${name}`, 'loading', 'Checking access...');
       try {
-        const { data, error } = await supabase.from(table).select('count').limit(1);
+        const { data, error } = await supabase.from(table).select('*', { head: true }).limit(1);
         if (error) throw error;
         updateResult(`Table: ${name}`, 'success', 'Accessible');
       } catch (error) {
@@ -80,19 +80,13 @@ const BackendHealthCheck: React.FC = () => {
       }
     }
 
-    // 4. Test Edge Functions
-    // staff-metrics is not probed: the app computes per-staff metrics client-side (src/lib/staffMetrics.ts).
-    const functions = ['admin-stats', 'appointments', 'customer-history', 'daily-metrics', 'service-metrics'];
-    
-    for (const func of functions) {
-      updateResult(`Function: ${func}`, 'loading', 'Testing function...');
-      try {
-        const { data, error } = await supabase.functions.invoke(func, { body: { test: true } });
-        if (error) throw error;
-        updateResult(`Function: ${func}`, 'success', 'Function accessible');
-      } catch (error) {
-        updateResult(`Function: ${func}`, 'error', `Function failed: ${getErrorMessage(error)}`);
-      }
+    updateResult('Admin statistics endpoint', 'loading', 'Checking read access...');
+    try {
+      const { error } = await supabase.functions.invoke('admin-stats', { method: 'GET' });
+      if (error) throw error;
+      updateResult('Admin statistics endpoint', 'success', 'Read request succeeded');
+    } catch (error) {
+      updateResult('Admin statistics endpoint', 'error', getErrorMessage(error));
     }
 
     // 5. Test Database Functions
@@ -105,43 +99,8 @@ const BackendHealthCheck: React.FC = () => {
       updateResult('Database Functions', 'error', `DB function failed: ${getErrorMessage(error)}`);
     }
 
-    // 6. Test RLS Policies
-    updateResult('RLS Policies', 'loading', 'Testing row level security...');
-    try {
-      // Try to access appointments (requires auth)
-      const { data, error } = await supabase.from('appointments').select('id').limit(1);
-      if (error && error.message.includes('permission')) {
-        updateResult('RLS Policies', 'success', 'RLS is active and protecting data');
-      } else if (error) {
-        throw error;
-      } else {
-        updateResult('RLS Policies', 'warning', 'RLS may not be properly configured');
-      }
-    } catch (error) {
-      updateResult('RLS Policies', 'error', `RLS test failed: ${getErrorMessage(error)}`);
-    }
-
-    // 7. Test Data Integrity - Updated to check new structure
-    updateResult('Data Integrity', 'loading', 'Checking data consistency...');
-    try {
-      const { data: locations } = await supabase.from('locations').select('id, name');
-      const { data: services } = await supabase.from('services').select('id, location_id');
-      const { data: profiles } = await supabase.from('profiles').select('id');
-      
-      const issues = [];
-      if (locations?.length === 0) issues.push('No locations found');
-      if (services?.length === 0) issues.push('No services found');
-      if (profiles?.length === 0) issues.push('No user profiles found');
-      
-      if (issues.length > 0) {
-        updateResult('Data Integrity', 'warning', `Issues found: ${issues.join(', ')}`);
-      } else {
-        updateResult('Data Integrity', 'success', 'Basic data structure looks good');
-      }
-    } catch (error) {
-      updateResult('Data Integrity', 'error', `Data check failed: ${getErrorMessage(error)}`);
-    }
-
+    // The signed-in read checks above cover this session only. Permission matrices
+    // and migration integrity are exercised against separate users in staging.
     setIsRunning(false);
     
     toast({

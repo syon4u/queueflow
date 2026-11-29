@@ -1,5 +1,5 @@
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +12,7 @@ import { customerName, findPublicAppointment } from '@/lib/publicQueue';
 
 interface MobileQueueTrackerProps {
   appointmentId: string;
-  onNotificationToggle?: (enabled: boolean) => void;
+  onSettings: () => void;
 }
 
 interface QueuePosition {
@@ -31,9 +31,9 @@ interface QueuePosition {
 
 export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
   appointmentId,
-  onNotificationToggle
+  onSettings
 }) => {
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [qr, setQr] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -71,31 +71,17 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
   });
 
   useQueueRefresh(!!queueData?.location_id, queueData?.location_id, refetch);
-  const previous = useRef<QueuePosition>();
-  useEffect(() => {
-    if (previous.current?.appointment_id === appointmentId && previous.current.status === 'checked_in' && queueData?.status === 'in_progress') {
-      toast({ title: t('public.mobileQueue.tracker.calledTitle'), description: t('public.mobileQueue.tracker.calledDescription') });
-    }
-    previous.current = queueData;
-  }, [queueData, appointmentId, toast, t]);
-
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await queryClient.invalidateQueries({ queryKey: ['queue-position', appointmentId] });
     setTimeout(() => setIsRefreshing(false), 1000);
   };
 
-  const toggleNotifications = () => {
-    const newState = !notificationsEnabled;
-    setNotificationsEnabled(newState);
-    onNotificationToggle?.(newState);
-    
-    toast({
-      title: newState ? t('public.mobileQueue.tracker.notificationsEnabled') : t('public.mobileQueue.tracker.notificationsDisabled'),
-      description: newState
-        ? t('public.mobileQueue.tracker.enabledDescription')
-        : t('public.mobileQueue.tracker.disabledDescription'),
-    });
+  const showQr = async () => {
+    const link = new URL(import.meta.env.BASE_URL + 'mobile-queue', location.origin);
+    link.searchParams.set('appointment', appointmentId);
+    try { setQr(await (await import('qrcode')).default.toDataURL(link.href)); }
+    catch { toast({ title: t('common.error'), variant: 'destructive' }); }
   };
 
   if (isLoading) {
@@ -162,8 +148,9 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={toggleNotifications}
-                className={notificationsEnabled ? 'text-blue-600' : 'text-gray-400'}
+                onClick={onSettings}
+                aria-label={t('common.settings')}
+                className="text-blue-600"
               >
                 <Bell className="h-5 w-5" />
               </Button>
@@ -278,10 +265,11 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
         {/* QR Code for sharing */}
         <Card>
           <CardContent className="pt-4">
-            <Button variant="outline" className="w-full" size="lg">
+            <Button onClick={showQr} variant="outline" className="w-full" size="lg">
               <QrCode className="h-5 w-5 mr-2" />
               {t('public.mobileQueue.tracker.showQr')}
             </Button>
+            {qr && <img className="mx-auto" src={qr} alt={t('public.kiosk.ticket.qrAlt')} />}
           </CardContent>
         </Card>
       </div>

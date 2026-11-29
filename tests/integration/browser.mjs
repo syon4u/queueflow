@@ -151,6 +151,20 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       assert.equal(await row(name).count(),1);
       assert.equal(await ticket(sign,id).count(),1);
     }
+    let mobile;
+    if (connected) {
+      mobile = await page('/mobile-queue?appointment=' + walk.appointment_id);
+      await mobile.getByRole('tab', {name:'Progress'}).click();
+      await mobile.getByText('37m', {exact:true}).waitFor();
+      await mobile.getByText('8m', {exact:true}).waitFor();
+      await mobile.getByRole('tab', {name:/settings/i}).click();
+      await mobile.getByRole('switch', {name:'Alerts on this device'}).check();
+      await mobile.reload();
+      await mobile.getByRole('tab', {name:/settings/i}).click();
+      assert.ok(await mobile.getByRole('switch', {name:'Alerts on this device'}).isChecked());
+      await mobile.getByRole('tab', {name:'Progress'}).click();
+      console.log('PASS mobile distinguishes 37-minute wait from 8-minute service, device alert preference survives reload');
+    }
     await staff.getByRole('button', { name: 'Call Next Customer' }).click();
     await row('Beta Example').getByText('37 min', {exact:true}).waitFor();
     await sign.getByText('37 min estimated wait', {exact:true}).waitFor();
@@ -158,6 +172,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     await staff.getByRole('button', { name: 'Mark Served' }).click();
 
     await Promise.all([
+      ...(mobile ? [observed('mobile progress wait reached zero', atServed, () => mobile.getByText('0m', {exact:true}).waitFor())] : []),
       ...(connected ? [observed('kiosk moved to #1', atServed, () => kiosk.getByText('#1', {exact:true}).waitFor())] : []),
       observed('staff removed served row', atServed, () => row('Alpha Sample').waitFor({ state:'detached' })),
       observed('signage removed served ticket', atServed, () => ticket(sign,lostId).waitFor({state:'detached'})),
@@ -175,6 +190,70 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     assert.equal(sockets.deliveries > 0, connected);
     console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
     if (connected) {
+      const virtual = await page('/virtual-queue');
+      await virtual.locator('#location').click();
+      await virtual.getByRole('option', {name:/Synthetic Office/}).click();
+      await virtual.locator('#service').click();
+      await virtual.getByRole('option', {name:/Long Review/}).click();
+      await virtual.locator('#name').fill('Virtual Sample');
+      await virtual.locator('#phone').fill('2025550104');
+      await virtual.getByRole('button', {name:'Join Virtual Queue'}).click();
+      await virtual.getByText('Scheduled', {exact:true}).waitFor();
+      assert.equal(await virtual.getByText('#2', {exact:true}).count(), 0);
+      await virtual.getByRole('button', {name:/Check In/}).click();
+      await virtual.getByText('#2', {exact:true}).waitFor();
+      await virtual.getByRole('button', {name:'Leave Queue'}).click();
+      await virtual.getByText('Cancelled', {exact:true}).waitFor();
+      assert.equal((await pool.query("SELECT count(*) FROM appointments WHERE status='cancelled'")).rows[0].count,'1');
+      await virtual.context().close();
+      console.log('PASS virtual booking, check-in and confirmed database cancellation');
+      // Exercise the UI with local Auth protocol responses; never send an email.
+      const auth = await page('/auth');
+      const email = 'signin@example.invalid', password = randomUUID(), replacement = randomUUID();
+      const accessToken = token({role:'authenticated', sub:ids.staff});
+      const user = {id:ids.staff, role:'authenticated', aud:'authenticated', email,
+        app_metadata:{}, user_metadata:{}, created_at:new Date().toISOString()};
+      const session = {access_token:accessToken, refresh_token:randomUUID(), token_type:'bearer', expires_in:3600, user};
+      let recovered = false, updated = false;
+      await auth.context().route(origin + '/auth/v1/**', async r => {
+        const url = new URL(r.request().url()), method = r.request().method();
+        let json, status = 200;
+        if (url.pathname.endsWith('/recover')) {
+          assert.equal(url.searchParams.get('redirect_to'), origin + '/reset-password');
+          assert.equal(r.request().postDataJSON().email, email);
+          recovered = true; json = {};
+        } else if (url.pathname.endsWith('/token') && url.searchParams.get('grant_type') === 'password') {
+          const body = r.request().postDataJSON();
+          if (body.email === email && body.password === password) json = session;
+          else {status = 400; json = {error:'invalid_grant', error_description:'Invalid login credentials'};}
+        } else if (url.pathname.endsWith('/user') && method === 'GET') json = user;
+        else if (url.pathname.endsWith('/user') && method === 'PUT') {
+          assert.equal(r.request().headers().authorization, 'Bearer ' + accessToken);
+          assert.equal(r.request().postDataJSON().password, replacement);
+          updated = true; json = user;
+        } else if (url.pathname.endsWith('/logout')) json = {};
+        else {status = 404; json = {};}
+        await r.fulfill({status, json});
+      });
+      await auth.getByRole('button', {name:'Forgot your password?'}).click();
+      await auth.locator('#reset-email').fill(email);
+      await auth.getByRole('button', {name:'Send Reset Instructions'}).click();
+      await auth.getByRole('button', {name:'Back to Sign In'}).waitFor();
+      assert.ok(recovered);
+      await auth.getByRole('button', {name:'Back to Sign In'}).click();
+      await auth.locator('input[type=email]').fill(email);
+      await auth.locator('input[type=password]').fill(password);
+      await auth.getByRole('button', {name:'Sign In', exact:true}).click();
+      await auth.waitForURL(origin + '/staff');
+      await auth.getByRole('button', { name:'Call Next Customer' }).waitFor();
+      await auth.goto(origin + '/reset-password');
+      await auth.locator('#new-password').fill(replacement);
+      await auth.locator('#confirm-password').fill(replacement);
+      await auth.getByRole('button', {name:'Update Password'}).click();
+      await auth.getByText('Password Updated Successfully', {exact:true}).waitFor();
+      assert.ok(updated);
+      await auth.context().close();
+      console.log('PASS auth form sign-in, recovery request target and authenticated password update via local Auth fixture');
       const translated = await page('/digital-signage?location=' + ids.site);
       await translated.evaluate(() => localStorage.setItem('i18nextLng', 'es'));
       await translated.reload();
@@ -189,6 +268,25 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await anon.waitForURL(origin + '/auth');
       const clerk = await page('/admin', ids.staff);
       await clerk.waitForURL(origin + '/staff');
+      async function editDuration(tab, allowed) {
+        await tab.getByRole('button', {name:/Locations & Services/}).first().click();
+        await tab.getByRole('tab', {name:'Services', exact:true}).click();
+        const service = tab.getByRole('row').filter({hasText:'Long Review'});
+        await service.getByRole('button', {name:'Edit', exact:true}).click();
+        const dialog = tab.getByRole('dialog');
+        await dialog.getByLabel('Duration (minutes)').fill('42');
+        await dialog.getByRole('button', {name:'Update', exact:true}).click();
+        if (allowed) {
+          await dialog.waitFor({state:'hidden'});
+          await service.getByText('42 min', {exact:true}).waitFor();
+        } else {
+          await tab.getByText(/Failed to update service/).first().waitFor();
+          await dialog.getByLabel('Duration (minutes)').waitFor();
+          await tab.keyboard.press('Escape');
+        }
+        assert.equal((await pool.query('SELECT duration FROM services WHERE id=$1',[ids.long])).rows[0].duration, allowed ? 42 : 37);
+        console.log('PASS service editor', allowed ? 'persisted authorized edit' : 'surfaced denied edit without changing duration');
+      }
       for (const [roles, route, expected] of [
         [['customer'], '/staff', '/'], [['manager'], '/admin', '/performance-report'],
         [['power_user'], '/admin', '/power-user'], [['staff','power_user'], '/power-user', '/power-user'],
@@ -200,6 +298,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         const tab = await page(route, actor);
         await tab.waitForURL(origin + expected);
         if (expected === '/power-user') await tab.getByRole('button', { name: /Services/i }).first().waitFor();
+        if (roles.length === 1 && roles[0] === 'power_user') await editDuration(tab, false);
         if (expected === '/performance-report') await tab.getByRole('heading', {name:'Performance Reports'}).first().waitFor();
         if (expected === '/admin') {
           await tab.getByRole('button', {name:'SMS Commands', exact:true}).first().click();
@@ -207,7 +306,17 @@ await withCluster(async ({ pool, ids, apiUri }) => {
           await tab.getByRole('button', {name:'Test', exact:true}).click();
           await tab.getByText('Your sample appointment has been cancelled.').waitFor();
           await tab.getByText(origin + '/functions/v1/sms-webhook', {exact:true}).waitFor();
-          assert.equal((await pool.query("SELECT count(*) FROM appointments WHERE status='cancelled'")).rows[0].count,'0');
+          assert.equal((await pool.query("SELECT count(*) FROM appointments WHERE status='cancelled'")).rows[0].count,'1');
+          await tab.getByRole('navigation', {name:'Admin sections'}).getByRole('button', {name:'Settings', exact:true}).click();
+          await tab.getByRole('button', {name:'Run Health Check', exact:true}).click();
+          await tab.waitForURL(origin + '/backend-health');
+          await tab.getByRole('button', {name:'Run Health Check'}).click();
+          await tab.getByRole('heading', {name:'Summary', exact:true}).waitFor();
+          assert.equal(await tab.getByText('Read request succeeded', {exact:true}).count(), 0);
+          await tab.getByText('Admin statistics endpoint', {exact:true}).waitFor();
+          const serviceAdmin = await page('/power-user', actor);
+          await editDuration(serviceAdmin, true);
+          await serviceAdmin.context().close();
         }
         console.log('PASS portal', roles.join('+'), route, '->', expected);
         await tab.context().close();

@@ -139,7 +139,7 @@ export const EmployeeSidebar: React.FC<EmployeeSidebarProps> = ({
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link to="/performance" className="flex items-center gap-2">
+                  <Link to="/performance-report" className="flex items-center gap-2">
                     <BarChart3 className="h-4 w-4" />
                     <span>{t('performance.reports')}</span>
                   </Link>

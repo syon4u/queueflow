@@ -85,12 +85,12 @@ export const DataTable = <T extends object>({
                     <TableCell>
                       <div className="flex space-x-2">
                         {onEditClick && (
-                          <Button variant="outline" size="sm" onClick={() => onEditClick(row)}>
+                          <Button variant="outline" size="sm" aria-label="Edit" onClick={() => onEditClick(row)}>
                             <Edit className="h-4 w-4" />
                           </Button>
                         )}
                         {onDeleteClick && (
-                          <Button variant="outline" size="sm" onClick={() => onDeleteClick(row)}>
+                          <Button variant="outline" size="sm" aria-label="Delete" onClick={() => onDeleteClick(row)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         )}

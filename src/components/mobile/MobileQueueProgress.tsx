@@ -9,14 +9,14 @@ interface MobileQueueProgressProps {
   currentPosition: number;
   totalInQueue: number;
   estimatedWaitTime: number;
-  averageServiceTime: number;
+  serviceDuration: number;
 }
 
 export const MobileQueueProgress: React.FC<MobileQueueProgressProps> = ({
   currentPosition,
   totalInQueue,
   estimatedWaitTime,
-  averageServiceTime
+  serviceDuration
 }) => {
   const { t } = useTranslation();
   // Calculate progress percentage (inverted since lower position is better)
@@ -24,7 +24,7 @@ export const MobileQueueProgress: React.FC<MobileQueueProgressProps> = ({
   
   // Calculate estimated time until service
   const peopleAhead = Math.max(0, currentPosition - 1);
-  const estimatedTimeUntilService = peopleAhead * averageServiceTime;
+
 
   return (
     <Card>
@@ -57,7 +57,7 @@ export const MobileQueueProgress: React.FC<MobileQueueProgressProps> = ({
               <Clock className="h-4 w-4 text-orange-600" />
             </div>
             <div className="text-lg font-bold text-orange-900">
-              {Math.round(estimatedTimeUntilService)}m
+              {Math.round(estimatedWaitTime)}m
             </div>
             <div className="text-xs text-gray-600">{t('public.mobileQueue.progress.estimatedTime')}</div>
           </div>
@@ -67,9 +67,9 @@ export const MobileQueueProgress: React.FC<MobileQueueProgressProps> = ({
               <TrendingUp className="h-4 w-4 text-green-600" />
             </div>
             <div className="text-lg font-bold text-green-900">
-              {averageServiceTime}m
+              {serviceDuration}m
             </div>
-            <div className="text-xs text-gray-600">{t('public.mobileQueue.progress.averageService')}</div>
+            <div className="text-xs text-gray-600">{t('public.mobileQueue.progress.serviceDuration')}</div>
           </div>
         </div>
 
@@ -117,8 +117,8 @@ export const MobileQueueProgress: React.FC<MobileQueueProgressProps> = ({
               <span>{peopleAhead}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-600">{t('public.mobileQueue.progress.averageServiceLabel')}</span>
-              <span>{t('public.mobileQueue.progress.minutes', { count: averageServiceTime })}</span>
+              <span className="text-gray-600">{t('public.mobileQueue.progress.serviceDuration')}</span>
+              <span>{t('public.mobileQueue.progress.minutes', { count: serviceDuration })}</span>
             </div>
             <div className="flex justify-between font-medium border-t pt-1">
               <span>{t('public.mobileQueue.progress.estimatedWaitLabel')}</span>

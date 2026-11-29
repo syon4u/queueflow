@@ -782,6 +782,9 @@
       }
     },
     "mobileQueue": {
+      "deviceAlerts": "Avisos en este dispositivo",
+      "deviceAlertDetails": "Muestra avisos mientras el turno está abierto si cambia su estado o posición.",
+      "temporaryPreference": "Esta opción se mantendrá hasta que cierre la página.",
       "noAppointmentTitle": "Cita No Encontrada",
       "noAppointmentToast": "Escanea tu código QR o revisa tu confirmación.",
       "noAppointmentDescription": "Escanea tu código QR o revisa los datos de tu confirmación.",
@@ -826,6 +829,7 @@
         "showQr": "Mostrar Código QR"
       },
       "progress": {
+        "serviceDuration": "Duración de su servicio",
         "title": "Progreso en la Fila",
         "joined": "Ingreso",
         "yourTurn": "Tu Turno",

@@ -31,7 +31,7 @@ const SystemSettingsTab: React.FC = () => {
               Check the status of all backend services, database connections, and configurations.
             </p>
             <Button 
-              onClick={() => navigate('/admin/health')}
+              onClick={() => navigate('/backend-health')}
               className="w-full"
             >
               Run Health Check
@@ -85,7 +85,7 @@ const SystemSettingsTab: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Button 
               variant="outline" 
-              onClick={() => navigate('/admin/health')}
+              onClick={() => navigate('/backend-health')}
               className="flex items-center gap-2"
             >
               <Activity className="h-4 w-4" />

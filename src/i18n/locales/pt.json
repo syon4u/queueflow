@@ -781,6 +781,9 @@
       }
     },
     "mobileQueue": {
+      "deviceAlerts": "Alertas neste dispositivo",
+      "deviceAlertDetails": "Mostra alertas enquanto a senha estiver aberta quando o estado ou a posição mudar.",
+      "temporaryPreference": "Esta opção ficará ativa até fechar a página.",
       "noAppointmentTitle": "Agendamento Não Encontrado",
       "noAppointmentToast": "Escaneie seu código QR ou verifique sua confirmação.",
       "noAppointmentDescription": "Escaneie seu código QR ou verifique os dados da sua confirmação.",
@@ -825,6 +828,7 @@
         "showQr": "Mostrar Código QR"
       },
       "progress": {
+        "serviceDuration": "Duração do seu serviço",
         "title": "Progresso na Fila",
         "joined": "Entrada",
         "yourTurn": "Sua Vez",

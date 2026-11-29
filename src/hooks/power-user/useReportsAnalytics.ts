@@ -13,10 +13,9 @@ export const useReportsAnalytics = () => {
       const { data: appointments, error: appointmentsError } = await supabase
         .from('appointments')
         .select(`
-          *,
+          scheduled_time, status,
           services!service_id(name),
-          locations!location_id(name),
-          customers!customer_id(first_name, last_name)
+          locations!location_id(name)
         `)
         .gte('scheduled_time', thirtyDaysAgo.toISOString());
 
@@ -60,8 +59,7 @@ export const useReportsAnalytics = () => {
         serviceDistribution,
         dailyTrends,
         statusBreakdown,
-        locationPerformance,
-        rawAppointments: appointments || []
+        locationPerformance
       };
     },
     refetchInterval: 60000 // Refresh every minute

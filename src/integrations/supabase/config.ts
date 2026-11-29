@@ -25,6 +25,9 @@ export function resolveTarget({ url, key, project, target, mode }: Target) {
   if (local && ['http:', 'https:'].includes(endpoint.protocol) && (!target || target === 'local')) {
     return { url: endpoint.origin, key };
   }
+  if (!key.startsWith('sb_publishable_') && key.split('.').length !== 3) {
+    throw new Error('Configure a publishable or legacy anon key for hosted projects.');
+  }
   if (mode === 'test' || endpoint.protocol !== 'https:' || !project ||
       endpoint.host !== project + '.supabase.co' || !['staging', 'production'].includes(target || '')) {
     throw new Error('Hosted builds require a matching project ID and explicit deployment target.');

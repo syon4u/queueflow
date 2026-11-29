@@ -1,10 +1,10 @@
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { MobileQueueTracker } from '@/components/mobile/MobileQueueTracker';
-import { MobileQueueNotifications, type NotificationPreferences } from '@/components/mobile/MobileQueueNotifications';
+import { MobileQueueNotifications } from '@/components/mobile/MobileQueueNotifications';
 import { MobileQueueProgress } from '@/components/mobile/MobileQueueProgress';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,10 @@ const MobileQueuePage = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useTranslation();
+  const preferenceKey = 'queueflow-device-alerts';
+  const [alerts, setAlerts] = useState(() => {
+    try { return localStorage.getItem(preferenceKey) === 'on'; } catch { return false; }
+  });
   const [activeTab, setActiveTab] = useState('position');
   
   // Get appointment ID from URL params
@@ -51,16 +55,23 @@ const MobileQueuePage = () => {
     }
   }, [appointmentId, toast, t]);
 
-  const handleNotificationToggle = (enabled: boolean) => {
-    console.log('Notifications toggled:', enabled);
-  };
+  const previous = useRef(appointment);
+  useEffect(() => {
+    const last = previous.current;
+    previous.current = appointment;
+    if (!alerts || !appointment || last?.appointment_id !== appointment.appointment_id) return;
+    if (last.status !== appointment.status || last.position !== appointment.position) {
+      toast({
+        title: t('public.statusLabels.' + appointment.status),
+        description: appointment.position ? t('public.signage.position', {position:appointment.position}) : appointment.service_name,
+      });
+    }
+  }, [alerts, appointment, toast, t]);
 
-  const handleNotificationPreferences = (preferences: NotificationPreferences) => {
-    console.log('Notification preferences updated:', preferences);
-    toast({
-      title: t('public.mobileQueue.preferencesUpdated'),
-      description: t('public.mobileQueue.preferencesSaved'),
-    });
+  const changeAlerts = (enabled: boolean) => {
+    setAlerts(enabled);
+    try { localStorage.setItem(preferenceKey, enabled ? 'on' : 'off'); }
+    catch { toast({ title: t('public.mobileQueue.temporaryPreference') }); }
   };
 
   if (!appointmentId) {
@@ -99,7 +110,7 @@ const MobileQueuePage = () => {
               <TabsTrigger value="progress" className="text-xs">
                 {t('public.mobileQueue.tabs.progress')}
               </TabsTrigger>
-              <TabsTrigger value="settings" className="text-xs">
+              <TabsTrigger value="settings" aria-label={t('common.settings')} className="text-xs">
                 <Settings className="h-4 w-4" />
               </TabsTrigger>
             </TabsList>
@@ -108,27 +119,29 @@ const MobileQueuePage = () => {
 
         {/* Tab Content */}
         <TabsContent value="position" className="mt-0">
-          <MobileQueueTracker
+          <MobileQueueTracker key={appointmentId}
             appointmentId={appointmentId}
-            onNotificationToggle={handleNotificationToggle}
+            onSettings={() => setActiveTab('settings')}
           />
         </TabsContent>
 
         <TabsContent value="progress" className="mt-0">
           <div className="max-w-md mx-auto p-4">
-            <MobileQueueProgress
+            {appointment?.position && appointment.status === 'checked_in' ? <MobileQueueProgress
               currentPosition={progressData.currentPosition}
               totalInQueue={progressData.totalInQueue}
               estimatedWaitTime={progressData.estimatedWaitTime}
-              averageServiceTime={progressData.averageServiceTime}
-            />
+              serviceDuration={progressData.averageServiceTime}
+            /> : <Card><CardContent className="p-4" role="status">{appointment
+              ? t('public.statusLabels.' + appointment.status)
+              : t('public.mobileQueue.tracker.notFound')}</CardContent></Card>}
           </div>
         </TabsContent>
 
         <TabsContent value="settings" className="mt-0">
           <div className="max-w-md mx-auto p-4">
             <MobileQueueNotifications
-              onPreferencesChange={handleNotificationPreferences}
+              enabled={alerts} onChange={changeAlerts}
             />
           </div>
         </TabsContent>

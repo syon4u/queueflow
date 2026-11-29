@@ -109,7 +109,9 @@ export const ServicesTab: React.FC = () => {
           duration: data.duration,
           location_id: data.location_id
         })
-        .eq('id', data.id);
+        .eq('id', data.id)
+        .select('id')
+        .single();
       
       if (error) throw error;
     },
@@ -134,7 +136,9 @@ export const ServicesTab: React.FC = () => {
       const { error } = await supabase
         .from('services')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id')
+        .single();
       
       if (error) throw error;
     },

@@ -149,7 +149,7 @@ const SiteHeader: React.FC<SiteHeaderProps> = () => {
                     </Link>
                     
                     <Link
-                      to="/performance"
+                      to="/performance-report"
                       className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted transition-colors"
                     >
                       <BarChart3 className="h-5 w-5" />

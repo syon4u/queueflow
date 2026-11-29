@@ -108,7 +108,9 @@ export const LocationsTab: React.FC = () => {
           max_capacity: parseInt(data.max_capacity),
           capacity_buffer: parseInt(data.capacity_buffer)
         })
-        .eq('id', data.id);
+        .eq('id', data.id)
+        .select('id')
+        .single();
       
       if (error) throw error;
     },
@@ -133,7 +135,9 @@ export const LocationsTab: React.FC = () => {
       const { error } = await supabase
         .from('locations')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .select('id')
+        .single();
       
       if (error) throw error;
     },

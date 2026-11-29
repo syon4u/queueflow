@@ -598,6 +598,9 @@
     }
   },
   "mobileQueue": {
+    "deviceAlerts": "Alerts on this device",
+    "deviceAlertDetails": "Show alerts while this ticket is open when its status or position changes.",
+    "temporaryPreference": "This setting will last until you close the page.",
     "noAppointmentTitle": "No Appointment Found",
     "noAppointmentToast": "Please scan your QR code or check your confirmation.",
     "noAppointmentDescription": "Please scan your QR code or check your confirmation details.",
@@ -642,6 +645,7 @@
       "showQr": "Show QR Code"
     },
     "progress": {
+      "serviceDuration": "Your service duration",
       "title": "Queue Progress",
       "joined": "Joined",
       "yourTurn": "Your Turn",

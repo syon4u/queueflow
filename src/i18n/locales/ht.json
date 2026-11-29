@@ -781,6 +781,9 @@
       }
     },
     "mobileQueue": {
+      "deviceAlerts": "Alèt sou aparèy sa a",
+      "deviceAlertDetails": "Montre yon alèt lè estati oswa plas tikè a chanje pandan li ouvri.",
+      "temporaryPreference": "Chwa sa a ap dire jiskaske ou fèmen paj la.",
       "noAppointmentTitle": "Randevou Pa Jwenn",
       "noAppointmentToast": "Tanpri eskane kòd QR ou oswa verifye konfimasyon ou.",
       "noAppointmentDescription": "Tanpri eskane kòd QR ou oswa verifye detay konfimasyon ou.",
@@ -825,6 +828,7 @@
         "showQr": "Montre Kòd QR"
       },
       "progress": {
+        "serviceDuration": "Dire sèvis ou",
         "title": "Pwogrè nan Liy lan",
         "joined": "Antre",
         "yourTurn": "Tou Pa Ou",

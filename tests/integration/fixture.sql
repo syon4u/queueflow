@@ -61,7 +61,7 @@ ALTER TABLE staff_notification_queue ENABLE ROW LEVEL SECURITY;
 ALTER TABLE capacity_settings ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON services, locations, customer_location_services TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON appointments, customers TO anon, authenticated;
-GRANT UPDATE ON locations TO authenticated;
+GRANT UPDATE ON locations, services TO authenticated;
 GRANT SELECT ON user_roles, profiles TO authenticated;
 GRANT SELECT, INSERT ON staff_notification_queue TO authenticated;
 

@@ -51,17 +51,9 @@ serve(withAuth(async (_req, { supabase: supabaseClient }) => {
 
     // Use direct SQL queries for better compatibility
     const executeQuery = async (query: string, description: string) => {
-      try {
-        const { data, error } = await supabaseClient.rpc('sql', { query });
-        if (error) {
-          console.error(`Error in ${description}:`, error);
-          return [];
-        }
-        return Array.isArray(data) ? data : (data ? [data] : []);
-      } catch (err) {
-        console.error(`Exception in ${description}:`, err);
-        return [];
-      }
+      const { data, error } = await supabaseClient.rpc('sql', { query });
+      if (error || !Array.isArray(data)) throw new Error(description + ' unavailable');
+      return data;
     };
 
     // 1. Get all tables in public schema

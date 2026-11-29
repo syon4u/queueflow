@@ -157,7 +157,7 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
         <div className="space-y-2">
           <Label htmlFor="location">{t('public.virtualQueue.join.selectLocation')}</Label>
           <Select value={selectedLocation} onValueChange={setSelectedLocation}>
-            <SelectTrigger>
+            <SelectTrigger id="location">
               <SelectValue placeholder={t('public.virtualQueue.join.chooseLocation')} />
             </SelectTrigger>
             <SelectContent>
@@ -177,7 +177,7 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
           <div className="space-y-2">
             <Label htmlFor="service">{t('public.virtualQueue.join.selectService')}</Label>
             <Select value={selectedService} onValueChange={setSelectedService}>
-              <SelectTrigger>
+              <SelectTrigger id="service">
                 <SelectValue placeholder={t('public.virtualQueue.join.chooseService')} />
               </SelectTrigger>
               <SelectContent>
