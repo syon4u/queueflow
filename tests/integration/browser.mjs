@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { checkCatalog } from './catalog.mjs';
 import { seedReport, checkReport } from './reports.mjs';
 import { checkAccounts } from './accounts.mjs';
 import { scan, issues, focusError, checkTicket, checkLocalizedStatus } from './accessibility.mjs';
@@ -52,8 +53,8 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     });
     await server.listen();
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN, headless: true });
-    async function page(route, actor) {
-      const context = await browser.newContext({ serviceWorkers: 'block' });
+    async function page(route, actor, timezoneId) {
+      const context = await browser.newContext({ serviceWorkers: 'block', timezoneId });
       await sockets.attach(context);
       await context.route('**/*', r => {
         const url = new URL(r.request().url());
@@ -182,6 +183,8 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     await Promise.all([
       observed('signage saw walk-in', atWalk, () => ticket(sign,walk.appointment_id).waitFor()),
       observed('staff saw walk-in', atWalk, () => row('Beta Example').waitFor()),
+      // Keep the shared receipt open while waiting through a full polling cycle.
+      ...(!connected ? [delay(12000).then(() => kiosk.getByRole('button',{name:'More time'}).press('Enter'))] : []),
     ]);
     const statusB = await page('/status');
     await statusB.locator('#confirmation').fill(walk.confirmation_code);
@@ -192,12 +195,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       assert.equal(await row(name).count(),1);
       assert.equal(await ticket(sign,id).count(),1);
     }
-    let mobile;
+    const mobile = await page('/mobile-queue?appointment=' + walk.appointment_id);
+    await mobile.getByRole('tab', {name:'Progress'}).click();
+    await mobile.getByText('37m', {exact:true}).waitFor();
+    await mobile.getByText('8m', {exact:true}).waitFor();
     if (connected) {
-      mobile = await page('/mobile-queue?appointment=' + walk.appointment_id);
-      await mobile.getByRole('tab', {name:'Progress'}).click();
-      await mobile.getByText('37m', {exact:true}).waitFor();
-      await mobile.getByText('8m', {exact:true}).waitFor();
       await mobile.getByRole('tab', {name:/settings/i}).click();
       await mobile.getByRole('switch', {name:'Alerts on this device'}).check();
       await mobile.reload();
@@ -206,15 +208,17 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await mobile.getByRole('tab', {name:'Progress'}).click();
       console.log('PASS mobile distinguishes 37-minute wait from 8-minute service, device alert preference survives reload');
     }
+    if (!connected) await kiosk.getByRole('button',{name:'More time'}).press('Enter');
     await staff.getByRole('button', { name: 'Call Next Customer' }).click();
     await row('Beta Example').getByText('37 min', {exact:true}).waitFor();
     await sign.getByText('37 min estimated wait', {exact:true}).waitFor();
+    if (!connected) await kiosk.getByRole('button',{name:'More time'}).press('Enter');
     const atServed = Date.now();
     await staff.getByRole('button', { name: 'Mark Served' }).click();
 
     await Promise.all([
-      ...(mobile ? [observed('mobile progress wait reached zero', atServed, () => mobile.getByText('0m', {exact:true}).waitFor())] : []),
-      ...(connected ? [observed('kiosk moved to #1', atServed, () => kiosk.getByText('#1', {exact:true}).waitFor())] : []),
+      observed('mobile progress wait reached zero', atServed, () => mobile.getByText('0m', {exact:true}).waitFor()),
+      observed('kiosk moved to #1', atServed, () => kiosk.getByText('#1', {exact:true}).waitFor()),
       observed('staff removed served row', atServed, () => row('Alpha Sample').waitFor({ state:'detached' })),
       observed('signage removed served ticket', atServed, () => ticket(sign,lostId).waitFor({state:'detached'})),
       observed('customer A saw completion', atServed, () => statusA.getByText('Service Completed', {exact:true}).waitFor()),
@@ -459,6 +463,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         console.log('PASS portal', roles.join('+'), route, '->', expected);
         await tab.context().close();
       }
+      await checkCatalog({page, origin, pool, ids, fillBooking});
     }
     assert.deepEqual(issues, [], 'Automated WCAG checks');
   } finally {

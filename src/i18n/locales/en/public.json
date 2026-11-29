@@ -284,7 +284,8 @@
       "locationRequired": "Location is required",
       "serviceRequired": "Service is required",
       "dateRequired": "Preferred date is required",
-      "timeRequired": "Preferred time is required"
+      "timeRequired": "Preferred time is required",
+      "pastDate": "Choose today or a later date."
     },
     "personal": {
       "title": "Personal Information",
@@ -529,8 +530,10 @@
       "printFailed": "Could not open printing. Keep the confirmation code or try printing again.",
       "detailsFailed": "Ticket saved. The queue details could not be loaded.",
       "home": "Home",
-      "newTicket": "New Ticket ({{seconds}}s)"
-    }
+      "newTicket": "New Ticket ({{seconds}}s)",
+      "extended": "You have 30 more seconds."
+    },
+    "catalogFailed": "The kiosk could not load its locations and services."
   },
   "virtualQueue": {
     "title": "Virtual Queue",
@@ -720,8 +723,12 @@
       "appointmentNotFound": "Appointment not found",
       "codeMismatch": "Confirmation code does not match this appointment",
       "cannotCheckIn": "This appointment is {{status}} and cannot be checked in",
-      "cannotCancel": "This appointment is {{status}} and cannot be cancelled"
-    }
+      "cannotCancel": "This appointment is {{status}} and cannot be cancelled",
+      "fullQueue": "This queue is full. Please try again later.",
+      "fullSlot": "This appointment slot is full. Choose another time.",
+      "closedQueue": "This queue is closed."
+    },
+    "connection": "Connection interrupted. Try again with the same details."
   },
   "howItWorks": {
     "eyebrow": "How it works",

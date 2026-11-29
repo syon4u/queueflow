@@ -496,7 +496,8 @@
         "locationRequired": "La ubicación es obligatoria",
         "serviceRequired": "El servicio es obligatorio",
         "dateRequired": "La fecha preferida es obligatoria",
-        "timeRequired": "La hora preferida es obligatoria"
+        "timeRequired": "La hora preferida es obligatoria",
+        "pastDate": "Elija la fecha de hoy o una fecha posterior."
       },
       "personal": {
         "title": "Información Personal",
@@ -741,8 +742,10 @@
         "printFailed": "No se pudo abrir la impresión. Guarde el código de confirmación o vuelva a intentarlo.",
         "detailsFailed": "Turno guardado. No se pudieron cargar los detalles de la fila.",
         "home": "Inicio",
-        "newTicket": "Nuevo Ticket ({{seconds}}s)"
-      }
+        "newTicket": "Nuevo Ticket ({{seconds}}s)",
+        "extended": "Tiene 30 segundos más."
+      },
+      "catalogFailed": "El quiosco no pudo cargar las ubicaciones y los servicios."
     },
     "virtualQueue": {
       "title": "Fila Virtual",
@@ -932,8 +935,12 @@
         "appointmentNotFound": "Cita no encontrada",
         "codeMismatch": "El código de confirmación no coincide con esta cita",
         "cannotCheckIn": "Esta cita está {{status}} y no se puede registrar",
-        "cannotCancel": "Esta cita está {{status}} y no se puede cancelar"
-      }
+        "cannotCancel": "Esta cita está {{status}} y no se puede cancelar",
+        "fullQueue": "La fila está llena. Vuelva a intentarlo más tarde.",
+        "fullSlot": "Ya no hay cupo a esa hora. Elija otro horario.",
+        "closedQueue": "La fila está cerrada."
+      },
+      "connection": "Se interrumpió la conexión. Vuelva a intentarlo con los mismos datos."
     },
     "howItWorks": {
       "eyebrow": "Cómo funciona",

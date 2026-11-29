@@ -17,12 +17,14 @@ interface KioskCustomerFormProps {
   onSubmit: (data: CustomerData) => void;
   onBack: () => void;
   isSubmitting: boolean;
+  submitError?: string | null;
 }
 
 export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
   onSubmit,
   onBack,
   isSubmitting,
+  submitError,
 }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState<CustomerData>({
@@ -107,6 +109,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
       </div>
 
       <form noValidate onSubmit={handleSubmit} className="space-y-8">
+        {submitError && <p role="alert" className="font-medium text-red-800">{submitError}</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-3">
             <Label htmlFor="firstName" className="text-xl font-semibold text-gray-700 flex items-center gap-2">

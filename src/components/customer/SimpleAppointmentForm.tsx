@@ -48,7 +48,14 @@ const SimpleAppointmentForm = ({ onSubmit, errorMessage }: SimpleAppointmentForm
     e.preventDefault();
     const invalid = validationIssue();
     const native = e.currentTarget.querySelector<HTMLInputElement>('input:invalid');
-    const field = invalid ?? (native ? { id: native.id, message: native.validationMessage } : null);
+    const requiredElement = invalid && document.getElementById(invalid.id);
+    let field: typeof issue = invalid;
+    if (native && native.id !== invalid?.id &&
+        (!requiredElement || (native.compareDocumentPosition(requiredElement) & Node.DOCUMENT_POSITION_FOLLOWING))) {
+      const message = native.type === 'email' ? t('public.kiosk.customer.validation.emailInvalid')
+        : native.validity.rangeUnderflow ? t('public.booking.validation.pastDate') : native.validationMessage;
+      field = { id: native.id, message };
+    }
     if (field) {
       setIssue(field);
       document.getElementById(field.id)?.focus();

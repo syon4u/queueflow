@@ -33,6 +33,7 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const [deadline, setDeadline] = useState(() => Date.now() + 30000);
   const [countdown, setCountdown] = useState(30);
+  const [extensions, setExtensions] = useState(0);
   const [printFailed, setPrintFailed] = useState(false);
   const extendTime = () => {
     setCountdown(30);
@@ -100,7 +101,7 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
             <CheckCircle className="h-10 w-10 text-white" />
           </div>
           <div>
-            <h3 className="text-3xl font-bold text-green-800 mb-2">
+            <h3 aria-describedby="kiosk-reset-notice" className="text-3xl font-bold text-green-800 mb-2">
               {t('public.kiosk.ticket.successTitle')}
             </h3>
             <p className="text-xl text-green-700">
@@ -110,7 +111,10 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
         </div>
       </div>
 
-      <p className="mb-4 text-center print:hidden">{t('public.kiosk.ticket.resetNotice')}</p>
+      <p id="kiosk-reset-notice" className="mb-4 text-center print:hidden">{t('public.kiosk.ticket.resetNotice')}</p>
+      <p role="status" aria-atomic="true" className="sr-only print:hidden">
+        {extensions > 0 && <span key={extensions}>{t('public.kiosk.ticket.extended')}</span>}
+      </p>
       {printFailed && <p role="alert">{t('public.kiosk.ticket.printFailed')}</p>}
       {isError && <div className="p-3 print:hidden">
         <p role="alert">{t('public.kiosk.ticket.detailsFailed')}</p>
@@ -241,7 +245,9 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
           {t('public.kiosk.ticket.print')}
         </Button>
         
-        <Button variant="outline" onClick={extendTime}>{t('public.kiosk.ticket.moreTime')}</Button>
+        <Button variant="outline" onClick={() => { extendTime(); setExtensions(count => count + 1); }}>
+          {t('public.kiosk.ticket.moreTime')}
+        </Button>
         <Button
           onClick={onStartOver} 
           className="flex items-center gap-3 px-8 py-4 text-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 rounded-2xl shadow-lg"

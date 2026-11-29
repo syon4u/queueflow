@@ -28,6 +28,9 @@ export async function checkTicket(kiosk, code) {
   const print = kiosk.getByRole('button', {name:/Print/});
   const more = kiosk.getByRole('button', {name:'More time'});
   await more.press('Enter');
+  await kiosk.getByRole('status').filter({hasText:'You have 30 more seconds.'}).waitFor();
+  const notice = await kiosk.getByRole('heading',{name:'Ticket Generated Successfully!'}).getAttribute('aria-describedby');
+  assert.match(await kiosk.locator('#'+notice).innerText(),/30 seconds/);
   await scan(kiosk,'kiosk ticket');
   const lookupPath = new URL('/rest/v1/rpc/public_find_appointment', kiosk.url()).href;
   await kiosk.route(lookupPath, route => route.fulfill({ status:503, contentType:'application/json',

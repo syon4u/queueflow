@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -43,73 +43,32 @@ const LocationServiceSection = ({ invalidId,
   servicesError
 }: LocationServiceSectionProps) => {
   const { t } = useTranslation();
-  const [availableLocationIds, setAvailableLocationIds] = useState<string[]>([]);
-
-  // Services are stored one row per location. Group by name so the customer
-  // sees each service once; a service is available at every location that has
-  // a row with that name (or everywhere, if any row is global).
-  const uniqueServices = React.useMemo(() => {
-    if (!services) return [];
-    const seen = new Map<string, Service>();
-    for (const svc of services) {
-      if (!seen.has(svc.name)) seen.set(svc.name, svc);
-    }
-    return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [services]);
-
-  // Get available locations for selected service
-  useEffect(() => {
-    if (!services || !formData.serviceId) {
-      setAvailableLocationIds([]);
-      return;
-    }
-
-    const selectedService = services.find(s => s.id === formData.serviceId);
-    if (!selectedService) {
-      setAvailableLocationIds([]);
-      return;
-    }
-    const siblings = services.filter(s => s.name === selectedService.name);
-    if (siblings.some(s => !s.location_id)) {
-      setAvailableLocationIds(locations.map(l => l.id));
-    } else {
-      setAvailableLocationIds(Array.from(new Set(siblings.map(s => s.location_id as string))));
-    }
-  }, [formData.serviceId, services, locations]);
-
-  // Once a location is chosen, point serviceId at the row for that location
-  // so the appointment is stored against the correct service/location pair.
-  useEffect(() => {
-    if (!services || !formData.serviceId || !formData.locationId) return;
-    const current = services.find(s => s.id === formData.serviceId);
-    if (!current || current.location_id === formData.locationId) return;
-    const match = services.find(
-      s => s.name === current.name && s.location_id === formData.locationId
-    );
-    if (match && match.id !== formData.serviceId) {
-      updateField('serviceId', match.id);
-    }
-  }, [formData.locationId, formData.serviceId, services, updateField]);
-
-  // Clear location if it's no longer available for selected service
-  useEffect(() => {
-    if (formData.locationId && availableLocationIds.length > 0 && !availableLocationIds.includes(formData.locationId)) {
-      updateField('locationId', '');
-    }
-  }, [availableLocationIds, formData.locationId, updateField]);
-
-  // Filter locations based on selected service
-  const filteredLocations = React.useMemo(() => {
-    if (!locations) return [];
-    
-    if (availableLocationIds.length === 0) {
-      return locations; // Show all if no service selected
-    }
-    
-    return locations.filter(location => 
-      availableLocationIds.includes(location.id)
-    );
-  }, [locations, availableLocationIds]);
+  // A service name can have a global default and different durations/limits at
+  // individual offices. Submit the ID governing the selected office.
+  const selected = services.find(service => service.id === formData.serviceId);
+  const byName = new Map<string, Service>();
+  for (const service of services) {
+    if (!byName.has(service.name) || !service.location_id) byName.set(service.name, service);
+  }
+  const choices = Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
+  function serviceAt(name: string, location: string) {
+    return services.find(s => s.name === name && s.location_id === location) ??
+      services.find(s => s.name === name && !s.location_id);
+  }
+  const filteredLocations = selected ? locations.filter(location => serviceAt(selected.name, location.id)) : [];
+  function chooseService(name: string) {
+    const match = serviceAt(name, formData.locationId);
+    const choice = match ?? byName.get(name);
+    if (!choice) return;
+    if (!match) updateField('locationId', '');
+    updateField('serviceId', choice.id);
+  }
+  function chooseLocation(id: string) {
+    const match = selected && serviceAt(selected.name, id);
+    if (!match) return;
+    updateField('locationId', id);
+    updateField('serviceId', match.id);
+  }
 
   return (
     <div className="space-y-4">
@@ -124,8 +83,8 @@ const LocationServiceSection = ({ invalidId,
             <p className="text-sm text-red-600">{t('public.booking.serviceLocation.servicesError', { error: servicesError })}</p>
           )}
           <Select 
-            value={formData.serviceId} 
-            onValueChange={(value) => updateField('serviceId', value)}
+            value={selected?.name ?? ''}
+            onValueChange={chooseService}
             disabled={servicesLoading}
           >
             <SelectTrigger id="service" aria-invalid={invalidId === 'service'} aria-describedby={invalidId === 'service' ? 'booking-error' : undefined} aria-required="true">
@@ -137,24 +96,27 @@ const LocationServiceSection = ({ invalidId,
               {servicesLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             </SelectTrigger>
             <SelectContent>
-              {uniqueServices.map((service) => (
-                <SelectItem key={service.id} value={service.id}>
-                  <div className="flex flex-col">
-                    <div className="flex items-center gap-2">
-                      <span>{service.name}</span>
-                      {!service.location_id && (
-                        <Globe className="h-3 w-3 text-blue-500" />
-                      )}
+              {choices.map((choice) => {
+                const service = serviceAt(choice.name, formData.locationId) ?? choice;
+                return (
+                  <SelectItem key={choice.name} value={choice.name} textValue={choice.name}>
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-2">
+                        <span>{service.name}</span>
+                        {!service.location_id && (
+                          <Globe className="h-3 w-3 text-blue-500" />
+                        )}
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        {t('public.booking.serviceLocation.minutes', { count: service.duration })}
+                        {!service.location_id && (
+                          <span className="ml-2 text-blue-600">{t('public.booking.serviceLocation.allLocations')}</span>
+                        )}
+                      </span>
                     </div>
-                    <span className="text-sm text-muted-foreground">
-                      {t('public.booking.serviceLocation.minutes', { count: service.duration })}
-                      {!service.location_id && (
-                        <span className="ml-2 text-blue-600">{t('public.booking.serviceLocation.allLocations')}</span>
-                      )}
-                    </span>
-                  </div>
-                </SelectItem>
-              ))}
+                  </SelectItem>
+                );
+              })}
             </SelectContent>
           </Select>
         </div>
@@ -166,7 +128,7 @@ const LocationServiceSection = ({ invalidId,
           )}
           <Select 
             value={formData.locationId} 
-            onValueChange={(value) => updateField('locationId', value)}
+            onValueChange={chooseLocation}
             disabled={locationsLoading || !formData.serviceId}
           >
             <SelectTrigger id="location" aria-invalid={invalidId === 'location'} aria-describedby={invalidId === 'location' ? 'booking-error' : undefined} aria-required="true">

@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,7 +29,7 @@ const AppointmentPreferencesSection = ({ invalidId, formData, updateField }: App
             type="date"
             value={formData.preferredDate}
             onChange={(e) => updateField('preferredDate', e.target.value)}
-            min={new Date().toISOString().split('T')[0]}
+            min={format(new Date(), 'yyyy-MM-dd')}
             required
           />
         </div>

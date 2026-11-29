@@ -37,7 +37,7 @@ export const useSimpleAppointmentForm = () => {
     data: locations, 
     isLoading: locationsLoading, 
     error: locationsError 
-  } = useLocations();
+  } = useLocations(false); // The public booking RPC accepts configured location IDs.
 
   const { 
     data: services, 
@@ -76,6 +76,9 @@ export const useSimpleAppointmentForm = () => {
     ] as const;
     for (const [field, id, key] of required) {
       if (!formData[field].trim()) return { id, message: t('public.booking.validation.' + key) };
+      if (field === 'phone' && formData.phone.replace(/\D/g, '').length < 7) {
+        return {id, message:t('public.kiosk.customer.validation.phoneInvalid')};
+      }
     }
     return null;
   };

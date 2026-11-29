@@ -10,7 +10,7 @@ interface Location {
   originalLocationId?: string;
 }
 
-export const useLocations = () => {
+export const useLocations = (includeCustom = true) => {
   // Query for standard locations
   const { data: standardLocations = [], isLoading: standardLoading, error: standardError } = useQuery({
     queryKey: ['locations', 'standard'],
@@ -80,13 +80,14 @@ export const useLocations = () => {
         return []; // Return empty array on error
       }
     },
+    enabled: includeCustom,
     retry: 1, // Less retries for custom locations
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
   // Combine both sets of locations
-  const allLocations = [...standardLocations, ...customLocations];
+  const allLocations = includeCustom ? [...standardLocations, ...customLocations] : standardLocations;
   
   // Remove duplicates based on id and isCustom combination
   const uniqueLocations = allLocations.filter((location, index, self) => 

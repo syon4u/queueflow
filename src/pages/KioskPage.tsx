@@ -6,7 +6,7 @@ import { KioskServiceSelector } from '@/components/kiosk/KioskServiceSelector';
 import { KioskLocationSelector } from '@/components/kiosk/KioskLocationSelector';
 import { KioskTicketGeneration } from '@/components/kiosk/KioskTicketGeneration';
 import { KioskCustomerForm } from '@/components/kiosk/KioskCustomerForm';
-import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
 import { useBookingRequest } from '@/hooks/useBookingRequest';
 import { useAppData } from '@/hooks/useAppData';
 
@@ -27,10 +27,10 @@ interface KioskState {
 }
 
 const KioskPage = () => {
-  const { toast } = useToast();
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const bookingRequest = useBookingRequest('kiosk');
   const { t } = useTranslation();
-  const { locations, services, isLoading } = useAppData({ appointments: false });
+  const { locations, services, isLoading, error: catalogError, refetch } = useAppData({ appointments: false });
   const requestInFlight = useRef(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [kioskState, setKioskState] = useState<KioskState>({
@@ -41,6 +41,8 @@ const KioskPage = () => {
     appointmentId: null,
   });
 
+  const catalogStep = kioskState.step === 'location' || kioskState.step === 'service';
+  const showCatalogError = catalogStep && !!catalogError;
   const stepPanel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const heading = stepPanel.current?.querySelector<HTMLElement>('h2,h3');
@@ -48,12 +50,13 @@ const KioskPage = () => {
       heading.tabIndex = -1;
       heading.focus();
     }
-  }, [kioskState.step, isLoading]);
+  }, [kioskState.step, isLoading, showCatalogError]);
 
   // Filter services by selected location
-  const availableServices = services.filter(
-    service => service.location_id == null || service.location_id === kioskState.selectedLocation
-  );
+  const localServices = services.filter(service => service.location_id === kioskState.selectedLocation);
+  const localNames = new Set(localServices.map(service => service.name));
+  const availableServices = services.filter(service => service.location_id === kioskState.selectedLocation ||
+    (service.location_id == null && !localNames.has(service.name)));
 
   // Filter open locations
   const openLocations = locations.filter(
@@ -79,17 +82,14 @@ const KioskPage = () => {
   const handleCustomerSubmit = async (customerData: KioskState['customerData']) => {
     if (requestInFlight.current) return;
     if (!customerData || !kioskState.selectedLocation || !kioskState.selectedService) {
-      toast({
-        title: t('common.error'),
-        description: t('public.kiosk.toast.missingInfo'),
-        variant: 'destructive',
-      });
+      setSubmitError(t('public.kiosk.toast.missingInfo'));
       return;
     }
 
     // Guard synchronously: two submit events can arrive before React re-renders.
     requestInFlight.current = true;
     setIsSubmitting(true);
+    setSubmitError(null);
     try {
       // Walk-in: create (or reuse) the customer and join the queue right away.
       const appointment = await bookingRequest.submit({
@@ -112,12 +112,7 @@ const KioskPage = () => {
       }));
 
     } catch (error) {
-      console.error('Error creating appointment:', error);
-      toast({
-        title: t('common.error'),
-        description: error instanceof Error ? error.message : t('public.kiosk.toast.createFailed'),
-        variant: 'destructive',
-      });
+      setSubmitError(error instanceof Error ? error.message : t('public.kiosk.toast.createFailed'));
     } finally {
       requestInFlight.current = false;
       setIsSubmitting(false);
@@ -127,6 +122,7 @@ const KioskPage = () => {
   const handleStartOver = () => {
     if (requestInFlight.current) return;
     bookingRequest.reset();
+    setSubmitError(null);
     setKioskState({
       step: 'location',
       selectedLocation: null,
@@ -136,11 +132,12 @@ const KioskPage = () => {
     });
   };
 
-  if (isLoading) {
+  if (catalogStep && isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-6">
         <div className="max-w-6xl mx-auto">
-          <div className="flex justify-center items-center h-64">
+          <div role="status" className="flex justify-center items-center h-64">
+            <span className="sr-only">{t('common.loading')}</span>
             <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
           </div>
         </div>
@@ -158,14 +155,18 @@ const KioskPage = () => {
         />
         
         <div className="mt-10" ref={stepPanel}>
-          {kioskState.step === 'location' && (
+          {showCatalogError && <section className="space-y-4 rounded-xl bg-white p-8">
+            <h2 role="alert" className="text-2xl font-bold">{t('public.kiosk.catalogFailed')}</h2>
+            <Button onClick={refetch}>{t('public.booking.retry')}</Button>
+          </section>}
+          {!showCatalogError && kioskState.step === 'location' && (
             <KioskLocationSelector
               locations={openLocations}
               onLocationSelect={handleLocationSelect}
             />
           )}
           
-          {kioskState.step === 'service' && (
+          {!showCatalogError && kioskState.step === 'service' && (
             <KioskServiceSelector
               services={availableServices}
               onServiceSelect={handleServiceSelect}
@@ -175,10 +176,12 @@ const KioskPage = () => {
           
           {kioskState.step === 'customer' && (
             <KioskCustomerForm
+              submitError={submitError}
               onSubmit={handleCustomerSubmit}
               isSubmitting={isSubmitting}
               onBack={() => {
                 if (!requestInFlight.current) {
+                  setSubmitError(null);
                   setKioskState(prev => ({ ...prev, step: 'service' }));
                 }
               }}

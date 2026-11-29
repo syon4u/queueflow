@@ -101,6 +101,9 @@ const statusLabel = (dbStatus: string) => {
 const DB_MESSAGES: Array<[RegExp, string, (m: RegExpMatchArray) => Record<string, unknown>]> = [
   [/^First and last name are required$/, 'public.errors.db.nameRequired', () => ({})],
   [/^A valid phone number is required$/, 'public.errors.db.phoneRequired', () => ({})],
+  [/^This appointment slot is full$/, 'public.errors.db.fullSlot', () => ({})],
+  [/^This queue is at capacity$/, 'public.errors.db.fullQueue', () => ({})],
+  [/^This queue is closed$/, 'public.errors.db.closedQueue', () => ({})],
   [/^Service and location are required$/, 'public.errors.db.serviceLocationRequired', () => ({})],
   [/^Unknown location$/, 'public.errors.db.unknownLocation', () => ({})],
   [/^Unknown or inactive service$/, 'public.errors.db.unknownService', () => ({})],
@@ -113,6 +116,9 @@ const DB_MESSAGES: Array<[RegExp, string, (m: RegExpMatchArray) => Record<string
 const friendly = (message: string) => {
   // Postgres RAISE messages are already customer-readable; strip the PostgREST noise.
   const cleaned = message.replace(/^.*?:\s*/, '').replace(/\s*\(SQLSTATE.*$/, '');
+  if (/^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource)\.?$/i.test(cleaned)) {
+    return msg('public.errors.connection', 'Connection interrupted. Try again with the same details.');
+  }
   for (const [pattern, key, values] of DB_MESSAGES) {
     const match = cleaned.match(pattern);
     if (match) return msg(key, cleaned, values(match));

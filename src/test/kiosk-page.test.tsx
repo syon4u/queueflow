@@ -3,8 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import KioskPage from '@/pages/KioskPage';
 import { createPublicAppointment } from '@/lib/publicQueue';
 
-const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 vi.mock('@/lib/publicQueue', () => ({ createPublicAppointment: vi.fn() }));
 vi.mock('@/hooks/useAppData', () => ({
   useAppData: () => ({
@@ -30,7 +28,6 @@ function fillKioskForm() {
 describe('Kiosk walk-in', () => {
   beforeEach(() => {
     vi.mocked(createPublicAppointment).mockReset();
-    toast.mockClear();
   });
 
   it('submits one walk-in and does not reset while it is pending', async () => {
@@ -61,24 +58,19 @@ describe('Kiosk walk-in', () => {
   });
 
   it('allows a retry after a failed request without losing the form', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    try {
-      vi.mocked(createPublicAppointment)
-        .mockRejectedValueOnce(new Error('Service unavailable'))
-        .mockResolvedValueOnce({ appointment_id: 'retried-id' } as Awaited<ReturnType<typeof createPublicAppointment>>);
-      const form = fillKioskForm();
-      await act(async () => { fireEvent.submit(form); });
-      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' })));
-      expect(screen.getByLabelText(/first name/i)).toHaveValue('Taylor');
-      expect(screen.getByRole('button', { name: /generate/i })).toBeEnabled();
-      await act(async () => { fireEvent.submit(form); });
-      await screen.findByText('Ticket: retried-id');
-      const [first, retry] = vi.mocked(createPublicAppointment).mock.calls;
-      expect(first[0].requestId).toBeTruthy();
-      expect(retry[0].requestId).toBe(first[0].requestId);
-      expect(screen.getByText('Ticket: retried-id')).toBeInTheDocument();
-    } finally {
-      log.mockRestore();
-    }
+    vi.mocked(createPublicAppointment)
+      .mockRejectedValueOnce(new Error('Service unavailable'))
+      .mockResolvedValueOnce({ appointment_id: 'retried-id' } as Awaited<ReturnType<typeof createPublicAppointment>>);
+    const form = fillKioskForm();
+    await act(async () => { fireEvent.submit(form); });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
+    expect(screen.getByLabelText(/first name/i)).toHaveValue('Taylor');
+    expect(screen.getByRole('button', { name: /generate/i })).toBeEnabled();
+    await act(async () => { fireEvent.submit(form); });
+    await screen.findByText('Ticket: retried-id');
+    const [first, retry] = vi.mocked(createPublicAppointment).mock.calls;
+    expect(first[0].requestId).toBeTruthy();
+    expect(retry[0].requestId).toBe(first[0].requestId);
+    expect(screen.getByText('Ticket: retried-id')).toBeInTheDocument();
   });
 });

@@ -26,11 +26,30 @@ The report suite seeds 1,100 appointments in one period plus two outcomes schedu
 
 The connected browser run tests ordinary staff break, reload and return. The SQL suite verifies self-only availability and denies a call while on break. Account status and role assignments are separate from availability. The admin Accounts form invokes the actual Edge handler and Supabase JS Auth admin client with a loopback Auth protocol adapter. The synthetic signup runs the PostgreSQL trigger and the test checks one unconfirmed identity with a customer assignment after a duplicate submission. Set the server variable `QUEUEFLOW_ACCOUNT_PROVISIONING=enabled` only after verifying the target Auth configuration, signup trigger and absence of live signup hooks on isolated staging. The form creates an identity without sending an invitation. Ownership verification and activation require a separate Auth flow.
 
-The browser suite checks focus on validation and confirmation, linked error descriptions, status announcements, keyboard activation, and seven states with axe-core’s WCAG 2.0 and 2.1 A/AA tags. It checks receipt recovery during a failed lookup, print retry and rendered PDF, extension of the shared kiosk’s 30-second deadline, and clearing the receipt on expiry. Language cases check English, Spanish, Haitian Creole and Portuguese. Automated scans and browser accessibility snapshots cover these states. Physical screen readers, low-vision use, touch kiosks and physical printing/scanning still require device testing.
+The browser suite checks focus on validation and confirmation, linked error descriptions, status announcements, keyboard activation, and seven states with axe-core’s WCAG 2.0 and 2.1 A/AA tags. It checks receipt recovery during a failed lookup, print retry and rendered PDF, extension of the shared kiosk’s 30-second deadline, and clearing the receipt on expiry. The catalog case books a global service at a second office, checks the first office’s duration override and verifies one kiosk walk-in after a lost committed response. It also exercises a failed catalog read and the browser’s local date near midnight. Language cases check English, Spanish, Haitian Creole and Portuguese. Automated scans and browser accessibility snapshots cover these states. Physical screen readers, low-vision use, touch kiosks and physical printing/scanning still require device testing.
+
+## Local acceptance record, November 29, 2026
+
+These elapsed times are from the synthetic user action to the rendered update in separate Chromium contexts. The connected case uses the local revision-to-WebSocket adapter. The fallback case blocks the socket.
+
+| Observed update | Connected | Polling fallback |
+| --- | ---: | ---: |
+| Kiosk walk-in appeared for staff | 519 ms | 24,976 ms |
+| Kiosk walk-in appeared on signage | 542 ms | 2,785 ms |
+| Served customer saw completion | 521 ms | 3,060 ms |
+| Next customer saw position 1 | 517 ms | 9,643 ms |
+| Signage removed the served ticket | 517 ms | 6,602 ms |
+| Kiosk ticket moved to position 1 | 521 ms | 4,579 ms |
+| Mobile displayed the new wait | 536 ms | 30,330 ms |
+| Staff removed the served row | 538 ms | 328 ms |
+
+The next customer's estimated wait fell from 37 to zero minutes. Their own service was configured for eight minutes. These are individual local observations. Repeat across two locations with the real Realtime service and record the distribution.
+
+The PostgreSQL 17 restore drill reached a verified write in 440 ms from the cold archive and 632 ms with WAL replay to the named point. The clock starts at restore initiation after the archive is prepared. Staging recovery objectives require a separate measurement with representative size, authentication and storage.
 
 ## Migration reconciliation
 
-The operator reported 68 hosted versions, 23 in Git, and two matching versions before this tranche. Treat those numbers as inventory from that point in time. Matching version IDs alone cannot establish schema or statement equivalence.
+The operator reported 68 hosted versions, 23 in Git, and two matching versions at the original comparison. This branch now has 29 migration files. The hosted inventory is owner-supplied and needs a fresh, sanitized manifest for reconciliation. Matching version IDs alone cannot establish schema or statement equivalence.
 
 1. Have the staging owner supply a sanitized hosted version manifest (one 14-digit version per line) and a schema-only dump from an approved snapshot. Keep dumps outside Git. Record the project, timestamp, PostgreSQL version, CLI version, and timezone. Retain grants, policy predicates, trigger bindings, publications, function owners, search paths and extension versions. Remove any embedded secrets before sharing.
 2. Establish an isolated baseline from that reviewed schema, using synthetic identities and rows. Produce the baseline and candidate dumps with the same pg_dump binary, schema selection and flags. Compare the supplied baseline with the candidate before and after applying each reviewed forward change in isolation.

@@ -496,7 +496,8 @@
         "locationRequired": "Lokal la obligatwa",
         "serviceRequired": "Sèvis la obligatwa",
         "dateRequired": "Dat ou prefere a obligatwa",
-        "timeRequired": "Lè ou prefere a obligatwa"
+        "timeRequired": "Lè ou prefere a obligatwa",
+        "pastDate": "Chwazi dat jodi a oswa yon dat apre jodi a."
       },
       "personal": {
         "title": "Enfòmasyon Pèsonèl",
@@ -740,8 +741,10 @@
         "printFailed": "Nou pa t ka ouvri enpresyon an. Konsève kòd konfimasyon an oswa eseye enprime ankò.",
         "detailsFailed": "Tikè a anrejistre. Nou pa t ka chaje detay liy lan.",
         "home": "Akèy",
-        "newTicket": "Nouvo Tikè ({{seconds}}s)"
-      }
+        "newTicket": "Nouvo Tikè ({{seconds}}s)",
+        "extended": "Ou gen 30 segonn anplis."
+      },
+      "catalogFailed": "Kyòs la pa t kapab chaje lis biwo yo ak sèvis yo."
     },
     "virtualQueue": {
       "title": "Liy Vityèl",
@@ -931,8 +934,12 @@
         "appointmentNotFound": "Randevou pa jwenn",
         "codeMismatch": "Kòd konfimasyon an pa koresponn ak randevou sa a",
         "cannotCheckIn": "Randevou sa a {{status}} epi li pa ka anrejistre",
-        "cannotCancel": "Randevou sa a {{status}} epi li pa ka anile"
-      }
+        "cannotCancel": "Randevou sa a {{status}} epi li pa ka anile",
+        "fullQueue": "Fil la plen. Tanpri eseye ankò pita.",
+        "fullSlot": "Pa gen plas nan lè sa a. Chwazi yon lòt lè.",
+        "closedQueue": "Fil la fèmen."
+      },
+      "connection": "Koneksyon an koupe. Eseye ankò avèk menm enfòmasyon yo."
     },
     "howItWorks": {
       "eyebrow": "Kijan sa mache",
