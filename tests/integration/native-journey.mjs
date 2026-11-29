@@ -57,6 +57,16 @@ async function confirmedAccount({page, origin, inbox, pool}, staff) {
       return result.error ? null : result.data;
     });
     assert.equal(role,'staff','Historical appointment RLS must resolve the fixture as staff');
+    // Signup sets account status. Record the clerk's own shift explicitly
+    // through the dashboard before asking the database to assign a ticket.
+    for (const name of ['Set Inactive','Set Active']) {
+      const saved = tab.waitForResponse(r=>r.url().endsWith('/rpc/set_my_staff_availability'));
+      await tab.getByRole('button',{name,exact:true}).click();
+      assert.ok((await saved).ok(),'Expected successful self availability update');
+    }
+    const {rows:[profile]}=await pool.query('SELECT status,availability_status FROM profiles WHERE id=$1',[user.id]);
+    assert.deepEqual(profile,{status:'active',availability_status:'available'});
+    console.log('PASS signed-in clerk explicitly started an available shift through the dashboard');
   }
   return {tab, id:user.id};
 }
@@ -158,9 +168,12 @@ export async function checkNativeJourney(args) {
   await status.getByRole('button',{name:'Find My Status'}).click();
   await status.getByText('#1',{exact:true}).waitFor();
   status.on('request',req=>{if(req.url().endsWith('/rpc/queue_revision_token')) fallback++;});
+  const calling=staff.tab.waitForResponse(r=>r.url().endsWith('/rpc/staff_queue_transition'));
   await staff.tab.getByRole('button',{name:'Call Next Customer'}).click();
+  assert.ok((await calling).ok(),'Expected the on-shift clerk to call the waiting ticket');
   const serve=staff.tab.getByRole('button',{name:'Mark Served'});
   await serve.waitFor();
+  await status.getByText('Being Served',{exact:true}).waitFor();
   const servedAt=Date.now();
   await serve.click();
   await Promise.all([elapsed('serve to staff',servedAt,row.waitFor({state:'detached'})),
