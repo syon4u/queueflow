@@ -651,6 +651,7 @@
         "phone": "Número de Teléfono *",
         "email": "Correo Electrónico (Opcional)",
         "generateTicket": "Generar Ticket",
+        "generatingTicket": "Generando tu turno…",
         "validation": {
           "firstNameRequired": "El nombre es obligatorio",
           "lastNameRequired": "El apellido es obligatorio",

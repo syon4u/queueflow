@@ -8,9 +8,10 @@ import type { KioskStep } from '@/pages/KioskPage';
 interface KioskHeaderProps {
   currentStep: KioskStep;
   onStartOver: () => void;
+  startOverDisabled: boolean;
 }
 
-export const KioskHeader: React.FC<KioskHeaderProps> = ({ currentStep, onStartOver }) => {
+export const KioskHeader: React.FC<KioskHeaderProps> = ({ currentStep, onStartOver, startOverDisabled }) => {
   const { t } = useTranslation();
   const getStepTitle = (step: KioskStep) => {
     switch (step) {
@@ -50,6 +51,7 @@ export const KioskHeader: React.FC<KioskHeaderProps> = ({ currentStep, onStartOv
         <Button
           variant="outline"
           onClick={onStartOver}
+          disabled={startOverDisabled}
           className="flex items-center gap-3 text-xl px-8 py-4 border-2 border-blue-200 hover:border-blue-300 hover:bg-blue-50 transition-all duration-200"
         >
           <Home className="h-6 w-6" />

@@ -467,6 +467,7 @@
       "phone": "Phone Number *",
       "email": "Email Address (Optional)",
       "generateTicket": "Generate Ticket",
+      "generatingTicket": "Generating your ticket…",
       "validation": {
         "firstNameRequired": "First name is required",
         "lastNameRequired": "Last name is required",

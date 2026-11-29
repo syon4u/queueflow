@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KioskHeader } from '@/components/kiosk/KioskHeader';
 import { KioskServiceSelector } from '@/components/kiosk/KioskServiceSelector';
@@ -29,6 +29,8 @@ const KioskPage = () => {
   const { toast } = useToast();
   const { t } = useTranslation();
   const { locations, services, isLoading } = useAppData();
+  const requestInFlight = useRef(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [kioskState, setKioskState] = useState<KioskState>({
     step: 'location',
     selectedLocation: null,
@@ -81,6 +83,7 @@ const KioskPage = () => {
   };
 
   const handleCustomerSubmit = async (customerData: KioskState['customerData']) => {
+    if (requestInFlight.current) return;
     if (!customerData || !kioskState.selectedLocation || !kioskState.selectedService) {
       toast({
         title: t('common.error'),
@@ -90,6 +93,9 @@ const KioskPage = () => {
       return;
     }
 
+    // Guard synchronously: two submit events can arrive before React re-renders.
+    requestInFlight.current = true;
+    setIsSubmitting(true);
     try {
       // Walk-in: create (or reuse) the customer and join the queue right away.
       const appointment = await createPublicAppointment({
@@ -122,10 +128,14 @@ const KioskPage = () => {
         description: error instanceof Error ? error.message : t('public.kiosk.toast.createFailed'),
         variant: 'destructive',
       });
+    } finally {
+      requestInFlight.current = false;
+      setIsSubmitting(false);
     }
   };
 
   const handleStartOver = () => {
+    if (requestInFlight.current) return;
     setKioskState({
       step: 'location',
       selectedLocation: null,
@@ -153,6 +163,7 @@ const KioskPage = () => {
         <KioskHeader 
           currentStep={kioskState.step}
           onStartOver={handleStartOver}
+          startOverDisabled={isSubmitting}
         />
         
         <div className="mt-10">
@@ -179,7 +190,12 @@ const KioskPage = () => {
             <div className="animate-fade-in">
               <KioskCustomerForm
                 onSubmit={handleCustomerSubmit}
-                onBack={() => setKioskState(prev => ({ ...prev, step: 'service' }))}
+                isSubmitting={isSubmitting}
+                onBack={() => {
+                  if (!requestInFlight.current) {
+                    setKioskState(prev => ({ ...prev, step: 'service' }));
+                  }
+                }}
               />
             </div>
           )}

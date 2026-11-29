@@ -16,11 +16,13 @@ interface CustomerData {
 interface KioskCustomerFormProps {
   onSubmit: (data: CustomerData) => void;
   onBack: () => void;
+  isSubmitting: boolean;
 }
 
 export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
   onSubmit,
   onBack,
+  isSubmitting,
 }) => {
   const { t } = useTranslation();
   const [formData, setFormData] = useState<CustomerData>({
@@ -59,7 +61,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (validateForm()) {
+    if (!isSubmitting && validateForm()) {
       onSubmit(formData);
     }
   };
@@ -76,7 +78,8 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
       <div className="flex items-center gap-6 mb-8">
         <Button 
           variant="outline" 
-          onClick={onBack} 
+          onClick={onBack}
+          disabled={isSubmitting}
           className="flex items-center gap-3 px-6 py-3 text-lg border-2 border-gray-300 hover:border-blue-300 hover:bg-blue-50 transition-all duration-200 rounded-xl"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -110,6 +113,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
             </Label>
             <Input
               id="firstName"
+              disabled={isSubmitting}
               type="text"
               value={formData.firstName}
               onChange={(e) => handleInputChange('firstName', e.target.value)}
@@ -132,6 +136,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
             </Label>
             <Input
               id="lastName"
+              disabled={isSubmitting}
               type="text"
               value={formData.lastName}
               onChange={(e) => handleInputChange('lastName', e.target.value)}
@@ -155,6 +160,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
           </Label>
           <Input
             id="phone"
+            disabled={isSubmitting}
             type="tel"
             value={formData.phone}
             onChange={(e) => handleInputChange('phone', e.target.value)}
@@ -177,6 +183,7 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
           </Label>
           <Input
             id="email"
+            disabled={isSubmitting}
             type="email"
             value={formData.email}
             onChange={(e) => handleInputChange('email', e.target.value)}
@@ -194,12 +201,14 @@ export const KioskCustomerForm: React.FC<KioskCustomerFormProps> = ({
 
         <div className="flex justify-end pt-8">
           <Button 
-            type="submit" 
+            type="submit"
+            disabled={isSubmitting}
             className="px-12 py-6 text-xl font-bold bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 rounded-xl"
           >
             {t('public.kiosk.customer.generateTicket')}
           </Button>
         </div>
+        {isSubmitting && <p role="status">{t('public.kiosk.customer.generatingTicket')}</p>}
       </form>
     </div>
   );
