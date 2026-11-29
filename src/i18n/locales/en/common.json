@@ -32,5 +32,7 @@
   "settings": "Settings",
   "submitting": "Submitting...",
   "update": "Update",
-  "warning": "Warning"
+  "warning": "Warning",
+  "queuePolling": "Live updates are interrupted. Checking the queue periodically.",
+  "queueStale": "Queue updates are unavailable. The displayed queue may be out of date."
 }

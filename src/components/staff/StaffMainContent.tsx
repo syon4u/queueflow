@@ -1,4 +1,6 @@
 import React, { useRef, useState } from 'react';
+import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
+import { useQueue } from '@/context/QueueContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -27,6 +29,7 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
   onStatusChange
 }) => {
   const { t } = useTranslation();
+  const { queueConnection, queueReadFailed } = useQueue();
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxTitle = useRef<HTMLHeadingElement>(null);
   const { notifications, unreadCount, isLoading: loadingAlerts, isError: failedAlerts, refetch, requestNotificationPermission } = useStaffNotifications();
@@ -145,6 +148,8 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
           </div>
         </div>
       </div>
+
+      <QueueConnectionNotice connection={queueReadFailed ? 'stale' : queueConnection} />
 
       {/* Content */}
       <div className="p-3 sm:p-6 space-y-6">

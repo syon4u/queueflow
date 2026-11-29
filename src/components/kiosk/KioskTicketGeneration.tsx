@@ -1,3 +1,4 @@
+import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect } from 'react';
@@ -69,12 +70,12 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
   const { data: appointment, isError, refetch } = useQuery({
     queryKey: ['kiosk-appointment', appointmentId],
     queryFn: () => findPublicAppointment({ appointmentId }),
-    refetchInterval: 15000,
+    refetchInterval: 60000,
     retry: false,
     gcTime: 0, // Drop the shared kiosk’s receipt as soon as the ticket closes.
   });
 
-  useQueueRefresh(!!locationId, locationId, refetch);
+  const connection = useQueueRefresh(!!locationId, locationId, refetch);
 
   const appointmentDetails = appointment
     ? {
@@ -95,6 +96,7 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
   return (
     <div className="max-w-4xl mx-auto">
       {/* Success Message */}
+      <QueueConnectionNotice connection={connection} />
       <div className="print:hidden bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-200 rounded-3xl p-8 mb-8 shadow-xl">
         <div className="flex items-center gap-6">
           <div className="w-20 h-20 bg-gradient-to-br from-green-500 to-emerald-600 rounded-full flex items-center justify-center shadow-lg">

@@ -9,7 +9,9 @@
     "select": "Seleksyone",
     "back": "Retounen",
     "actions": "Aksyon",
-    "cancel": "Anile"
+    "cancel": "Anile",
+    "queuePolling": "Mizajou an dirèk yo koupe. N ap verifye liy lan regilyèman.",
+    "queueStale": "Mizajou liy lan pa disponib. Enfòmasyon ki parèt yo ka pa ajou."
   },
   "landing": {
     "headerTitle": "QueueFlow",

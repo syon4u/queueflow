@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifyCatalogPreflight } from './catalog-preflight.mjs';
 import { verifyPublication } from './publication.mjs';
 import { verifyStaffCommands } from './staff-commands.mjs';
 import { withCluster } from './cluster.mjs';
@@ -75,7 +76,18 @@ await withCluster(async ({ pool, ids }) => {
   assert.equal(await query("has_table_privilege(current_user, 'public.queue_revisions', 'update')"), false);
   assert.equal(await query("has_table_privilege(current_user, 'public.queue_revisions', 'insert')", [], ids.staff), false);
   assert.deepEqual((await pool.query("SELECT attname FROM pg_attribute WHERE attrelid='public.queue_revisions'::regclass AND attnum > 0 ORDER BY attnum")).rows.map(r => r.attname), ['location_id','revision']);
-  console.log('PASS public signal contains location and revision only, API roles read-only');
+  const visibleToken = await query('public.queue_revision_token(NULL)');
+  assert.match(visibleToken, /^[0-9a-f]{32}$/);
+  assert.equal(await query('public.queue_revision_token($1)', [ids.site]), visibleToken);
+  const emptyToken = await query('public.queue_revision_token($1)', [randomUUID()]);
+  // Temporarily restrict only the disposable role fixture. A caller denied the row
+  // must see the exact empty token even while another caller can see a revision.
+  await pool.query('CREATE POLICY fixture_hidden_revision ON queue_revisions AS RESTRICTIVE FOR SELECT TO anon USING (false)');
+  try {
+    assert.equal(await query('public.queue_revision_token(NULL)'), emptyToken);
+    assert.equal(await query('public.queue_revision_token(NULL)', [], ids.staff), visibleToken);
+  } finally { await pool.query('DROP POLICY fixture_hidden_revision ON queue_revisions'); }
+  console.log('PASS public signal contains location and revision only, API roles read-only, polling token respects caller RLS');
   const first = bookings[0];
   assert.equal(new Set(bookings.map(a => a.appointment_id)).size, 1);
   assert.equal(await count('appointments'), 1);
@@ -195,6 +207,7 @@ await withCluster(async ({ pool, ids }) => {
   await assert.rejects(query('process_verified_sms($1,$2,$3)',[sid(),incoming,'R'],ids.staff),/permission denied/);
   await verifyStaffCommands({pool,ids,query});
   await verifyPublication(pool);
+  await verifyCatalogPreflight(pool);
   console.log('PASS SMS role isolation, unique appointment match, simultaneous redelivery and cancellation replay across bookings');
 
 });

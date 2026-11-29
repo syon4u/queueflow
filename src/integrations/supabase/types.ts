@@ -2062,6 +2062,7 @@ export type Database = {
       }
     }
     Functions: {
+      queue_revision_token: { Args: { p_location?: string | null }; Returns: string };
       employee_daily_queue: {
         Args: { p_timezone: string }
         Returns: Json

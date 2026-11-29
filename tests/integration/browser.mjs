@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright-core';
 import { createServer } from 'vite';
 import { startAuth, checkAuth } from './local-auth.mjs';
+import { verifyOutage } from './resilience.mjs';
 import { checkQueueLoad } from './load.mjs';
 import { checkStaffTable } from './staff-table.mjs';
 import { checkEmployees } from './employees.mjs';
@@ -82,6 +83,9 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       tab.setDefaultTimeout(45000);
       await tab.goto(origin + route);
       return tab;
+    }
+    if (process.argv.includes('--outage')) {
+      await verifyOutage({ page, pool, ids, sockets, origin }); return;
     }
     if (process.argv.includes('--load')) {
       await checkQueueLoad({pool,ids,page,api,token,connected}); return;
@@ -197,15 +201,13 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await fn();
       const elapsed = Date.now() - at;
       console.log('PASS', label, elapsed + 'ms');
-      assert.ok(elapsed < (connected ? 2000 : 35000), label + ' exceeded freshness target');
+      assert.ok(elapsed < (connected ? 2000 : 8000), label + ' exceeded freshness target');
     }
     const ticket = (tab, id) => tab.getByText('#' + id.slice(-8).toUpperCase(), { exact: true });
     const row = (name) => staff.getByRole('row').filter({ hasText: name });
     await Promise.all([
       observed('signage saw walk-in', atWalk, () => ticket(sign,walk.appointment_id).waitFor()),
       observed('staff saw walk-in', atWalk, () => row('Beta Example').waitFor()),
-      // Keep the shared receipt open while waiting through a full polling cycle.
-      ...(!connected ? [delay(12000).then(() => kiosk.getByRole('button',{name:'More time'}).press('Enter'))] : []),
     ]);
     if (connected) await staff.getByRole('status').getByText(/joined the queue/).waitFor();
     const statusB = await page('/status');
@@ -258,7 +260,8 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
     if (connected) {
       await statusB.getByRole('status').filter({hasText:'Position 1. Estimated wait 0 minutes.'}).waitFor();
-      await checkTicket(kiosk,walk.confirmation_code);
+      await checkTicket(kiosk, walk.confirmation_code, () => pool.query(
+        'UPDATE appointments SET status=status WHERE id=$1', [walk.appointment_id]));
       await scan(statusB,'remote live status');
       await checkLocalizedStatus(page,origin,walk.confirmation_code);
       const lookup = await page('/appointment-lookup');

@@ -11,4 +11,7 @@ const config = resolveTarget({
 });
 
 export const smsWebhookUrl = new URL('/functions/v1/sms-webhook', config.url).href;
-export const supabase = createClient<Database>(config.url, config.key);
+export const supabase = createClient<Database>(config.url, config.key, {
+  // Detect a half-open socket using the transport heartbeat. This sends no queue reads.
+  realtime: { heartbeatIntervalMs: 5000 },
+});

@@ -56,10 +56,11 @@ export const useQueueData = () => {
         assignedStaffId: appointment.assigned_staff_id
       }));
     },
-    refetchInterval: 30000,
+    retry: false,
+    refetchInterval: 60000,
     enabled
   });
 
-  useQueueRefresh(enabled, undefined, refetch);
-  return { customers: appointmentsData ?? [], queueReady: !!appointmentsData && !isError, queueReadFailed: isError, refreshQueue: refetch };
+  const queueConnection = useQueueRefresh(enabled, undefined, refetch);
+  return { queueConnection, customers: appointmentsData ?? [], queueReady: !!appointmentsData && !isError, queueReadFailed: isError, refreshQueue: refetch };
 };

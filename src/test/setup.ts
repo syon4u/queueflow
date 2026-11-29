@@ -27,6 +27,7 @@ vi.mock('@/integrations/supabase/client', () => ({
       return q;
     }),
     channel: vi.fn(() => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis(), unsubscribe: vi.fn() })),
+    realtime: { isConnected: vi.fn(() => true) },
     removeChannel: vi.fn(),
     storage: { from: vi.fn(() => ({ list: vi.fn().mockResolvedValue({ data: [], error: null }) })) },
     functions: {

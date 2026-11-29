@@ -1,9 +1,10 @@
+import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Users, MapPin, Wifi, WifiOff, Settings } from 'lucide-react';
+import { Users, MapPin, Wifi, WifiOff, Settings } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useTranslation } from 'react-i18next';
@@ -47,7 +48,7 @@ export const DigitalSignageDisplay: React.FC = () => {
   const label = (key: string, values?: Record<string, string | number>) => t('public.signage.' + key, values);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isOnline, setIsOnline] = useState(navigator.onLine);
-  const refreshInterval = 10000; // 10 seconds
+  const refreshInterval = 60000;
   const [displayMode, setDisplayMode] = useState<'full' | 'compact'>('full');
   // ?location=<uuid> pins the board to one site; otherwise the first open location.
   const [searchParams] = useSearchParams();
@@ -100,7 +101,7 @@ export const DigitalSignageDisplay: React.FC = () => {
     enabled: isOnline && !!selectedLocationId
   });
 
-  useQueueRefresh(isOnline && !!selectedLocationId, selectedLocationId, refetch);
+  const connection = useQueueRefresh(isOnline && !!selectedLocationId, selectedLocationId, refetch);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -141,6 +142,7 @@ export const DigitalSignageDisplay: React.FC = () => {
   if (displayMode === 'compact') {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-900 to-purple-900 text-white p-8">
+        <QueueConnectionNotice connection={isOnline ? connection : 'stale'} />
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
           <div>
@@ -217,6 +219,7 @@ export const DigitalSignageDisplay: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-900 to-purple-900 text-white p-8">
+      <QueueConnectionNotice connection={isOnline ? connection : 'stale'} />
       {/* Header */}
       <div className="flex justify-between items-center mb-8">
         <div>
@@ -371,11 +374,7 @@ export const DigitalSignageDisplay: React.FC = () => {
       </div>
 
       {/* Footer */}
-      <div className="fixed bottom-4 left-4 right-4 flex justify-between items-center opacity-60">
-        <div className="flex items-center gap-2">
-          <Clock className="w-4 h-4" />
-          <span className="text-sm">{label('poll', {seconds:refreshInterval / 1000})}</span>
-        </div>
+      <div className="fixed bottom-4 right-4 flex items-center">
         <Button
           onClick={() => setDisplayMode('compact')}
           variant="ghost"

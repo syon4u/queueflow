@@ -1,3 +1,4 @@
+import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -34,9 +35,9 @@ const MobileQueuePage = () => {
     queryKey: ['mobile-queue-appointment', appointmentId],
     queryFn: () => findPublicAppointment({ appointmentId: appointmentId! }),
     enabled: !!appointmentId,
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
-  useQueueRefresh(!!appointment?.location_id, appointment?.location_id ?? undefined, refetch);
+  const connection = useQueueRefresh(!!appointment?.location_id, appointment?.location_id ?? undefined, refetch);
   const progressData = {
     currentPosition: appointment?.position ?? 0,
     totalInQueue: appointment?.total_in_queue ?? 0,
@@ -99,6 +100,7 @@ const MobileQueuePage = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <QueueConnectionNotice connection={connection} />
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         {/* Mobile Tab Navigation */}
         <div className="bg-white border-b sticky top-0 z-10">

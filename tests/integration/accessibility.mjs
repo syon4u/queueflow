@@ -29,7 +29,7 @@ export async function focusError(tab, submit, field) {
   });
 }
 
-export async function checkTicket(kiosk, code) {
+export async function checkTicket(kiosk, code, changeQueue) {
   const print = kiosk.getByRole('button', {name:/Print/});
   const more = kiosk.getByRole('button', {name:'More time'});
   await more.press('Enter');
@@ -40,6 +40,7 @@ export async function checkTicket(kiosk, code) {
   const lookupPath = new URL('/rest/v1/rpc/public_find_appointment', kiosk.url()).href;
   await kiosk.route(lookupPath, route => route.fulfill({ status:503, contentType:'application/json',
     body:JSON.stringify({message:'Synthetic disconnection'}) }), { times:1 });
+  await changeQueue(); // Trigger a real committed revision while the receipt lookup is unavailable.
   const recovery = kiosk.getByRole('alert').filter({hasText:/Ticket saved/});
   await recovery.waitFor({timeout:19000});
   assert.ok(await kiosk.getByText(code,{exact:false}).first().isVisible());

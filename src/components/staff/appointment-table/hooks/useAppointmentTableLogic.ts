@@ -30,7 +30,8 @@ export function useAppointmentTableLogic() {
   const query = useQuery({
     queryKey: ['staff-appointments', user?.id, args],
     enabled: !!user,
-    refetchInterval: 30000,
+    retry: false,
+    refetchInterval: 60000,
     queryFn: async () => {
       const { data, error } = await supabase.rpc('staff_appointment_page', args);
       if (error) throw error;

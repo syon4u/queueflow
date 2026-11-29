@@ -161,7 +161,7 @@ export function useAppointments(serviceId?: string) {
   useQueueRefresh(true, undefined, fetchAppointments);
   useEffect(() => {
     void fetchAppointments();
-    const timer = setInterval(fetchAppointments, 30000);
+    const timer = setInterval(() => { if (!document.hidden && navigator.onLine) void fetchAppointments(); }, 60000);
     return () => clearInterval(timer);
   }, [serviceId]);
 

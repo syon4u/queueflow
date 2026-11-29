@@ -1,3 +1,5 @@
+import production from './production-project.json';
+
 interface Target {
   url?: string;
   key?: string;
@@ -32,7 +34,7 @@ export function resolveTarget({ url, key, project, target, mode }: Target) {
       endpoint.host !== project + '.supabase.co' || !['staging', 'production'].includes(target || '')) {
     throw new Error('Hosted builds require a matching project ID and explicit deployment target.');
   }
-  const isLive = project === 'diadwozorwkzhexhjfgb';
+  const isLive = project === production.ref;
   if (isLive !== (target === 'production') || (isLive && mode !== 'production')) {
     throw new Error('Supabase project does not match the deployment target.');
   }

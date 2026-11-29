@@ -1,3 +1,4 @@
+import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,9 +20,9 @@ const VirtualQueuePage = () => {
     queryKey: ['virtual-ticket', ticketData?.id],
     queryFn: () => findPublicAppointment({ appointmentId: ticketData!.id }),
     enabled: !!ticketData,
-    refetchInterval: 10000,
+    refetchInterval: 60000,
   });
-  useQueueRefresh(!!current?.location_id, current?.location_id ?? undefined, refetch);
+  const connection = useQueueRefresh(!!current?.location_id, current?.location_id ?? undefined, refetch);
   const handleLeaveQueue = async () => {
     if (!ticketData) return;
     try {
@@ -54,6 +55,7 @@ const VirtualQueuePage = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      <QueueConnectionNotice connection={connection} />
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="text-center space-y-2">

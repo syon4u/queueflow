@@ -1,3 +1,4 @@
+import type { QueueConnection } from '@/lib/queueRevisionFeed';
 
 export interface Customer {
   id: string;
@@ -26,6 +27,7 @@ export interface QueueStats {
 
 export interface QueueContextType {
   customers: Customer[];
+  queueConnection: QueueConnection;
   queueReady: boolean;
   queueReadFailed: boolean;
   refreshQueue: () => void;

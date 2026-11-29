@@ -1,3 +1,4 @@
+import type { QueueConnection } from '@/lib/queueRevisionFeed';
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import { useState } from 'react';
@@ -24,6 +25,7 @@ interface QueueStatusData {
 }
 
 interface UseQueueStatusReturn {
+  connection: QueueConnection;
   data: QueueStatusData | null;
   isLoading: boolean;
   error: string | null;
@@ -44,7 +46,7 @@ export const useQueueStatus = (
     retry: false,
     refetchInterval: query => {
       const status = query.state.data?.status;
-      return status === 'scheduled' || status === 'checked_in' || status === 'in_progress' ? 10000 : false;
+      return status === 'scheduled' || status === 'checked_in' || status === 'in_progress' ? 60000 : false;
     },
     queryFn: async (): Promise<QueueStatusData | null> => {
       if (!lookup) return null;
@@ -76,7 +78,7 @@ export const useQueueStatus = (
   });
 
   const site = result.data?.location_id;
-  useQueueRefresh(!!site && ['scheduled', 'checked_in', 'in_progress'].includes(result.data?.status ?? ''), site, result.refetch);
+  const connection = useQueueRefresh(!!site && ['scheduled', 'checked_in', 'in_progress'].includes(result.data?.status ?? ''), site, result.refetch);
 
   async function refetch() {
     const params = confirmationNumber ? { code: confirmationNumber.trim() } : { lastName: lastName?.trim(), phone: phone?.trim() };
@@ -85,6 +87,7 @@ export const useQueueStatus = (
   }
 
   return {
+    connection,
     data: result.data ?? null,
     isLoading: result.isLoading,
     error: result.error ? t('public.status.errors.fetchFailed')

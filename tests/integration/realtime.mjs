@@ -6,6 +6,7 @@ export async function queueSockets(pool, origin, connected) {
   const db = await pool.connect();
   const clients = new Map();
   const blocked = new Set();
+  const closing = new Map();
   let deliveries = 0;
   const appointmentSubscriptions = new Set();
   await db.query(`CREATE FUNCTION notify_test_revision() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -15,7 +16,8 @@ export async function queueSockets(pool, origin, connected) {
   db.on('notification', ({ payload }) => {
     const record = JSON.parse(payload);
     assert.deepEqual(Object.keys(record).sort(), ['location_id', 'revision']);
-    for (const [ws, { channels }] of clients) {
+    for (const [ws, { context, channels }] of clients) {
+      if (blocked.has(context)) continue;
       for (const [topic, bindings] of channels) {
         const ids = bindings.filter(b => !b.filter || b.filter === 'location_id=eq.' + record.location_id).map(b => b.id);
         if (!ids.length) continue;
@@ -36,8 +38,15 @@ export async function queueSockets(pool, origin, connected) {
         }
         const channels = new Map();
         clients.set(ws, { context, channels });
-        ws.onClose(() => clients.delete(ws));
+        ws.onClose((code, reason) => {
+          clients.delete(ws);
+          // A half-open peer cannot finish the closing handshake until the
+          // network returns. Keep the page-side socket in CLOSING until then.
+          if (blocked.has(context)) closing.set(ws, { context, code, reason });
+          else ws.close({ code, reason });
+        });
         ws.onMessage(raw => {
+          if (blocked.has(context)) return;
           const { ref, topic, event, payload } = JSON.parse(String(raw));
           let response = {};
           if (event === 'phx_join') {
@@ -52,6 +61,7 @@ export async function queueSockets(pool, origin, connected) {
         });
       });
     },
+    silence(context) { blocked.add(context); },
     interrupt(context) {
       blocked.add(context);
       for (const [ws, client] of clients) {
@@ -60,13 +70,21 @@ export async function queueSockets(pool, origin, connected) {
         ws.close({code:1012, reason:'Synthetic network interruption'});
       }
     },
-    resume(context) { blocked.delete(context); },
+    resume(context) {
+      blocked.delete(context);
+      for (const [ws, pending] of closing) {
+        if (pending.context === context) {
+          closing.delete(ws);
+          ws.close({ code: pending.code, reason: pending.reason });
+        }
+      }
+    },
     subscribed(context) {
       return [...clients.values()].some(client => client.context === context &&
         [...client.channels.values()].some(bindings => bindings.length > 0));
     },
     get deliveries() { return deliveries; },
     get appointmentSubscriptions() { return [...appointmentSubscriptions]; },
-    async close() { clients.clear(); await db.query('UNLISTEN *'); db.release(); },
+    async close() { closing.clear(); clients.clear(); await db.query('UNLISTEN *'); db.release(); },
   };
 }

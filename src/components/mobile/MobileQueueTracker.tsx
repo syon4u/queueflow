@@ -66,7 +66,7 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
         location_id: appointment.location_id || '',
       };
     },
-    refetchInterval: 30000, // Refetch every 30 seconds
+    refetchInterval: 60000,
     enabled: !!appointmentId
   });
 

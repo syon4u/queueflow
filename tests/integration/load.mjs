@@ -14,8 +14,12 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   await next.waitFor();
   await Promise.all([board.getByText('Synthetic Office',{exact:true}).first().waitFor(),second.getByText('Second Office',{exact:true}).first().waitFor()]);
   const auth = token({role:'anon'});
-  let reads = 0;
-  staff.on('request',r=>{ if (new URL(r.url()).pathname === '/rest/v1/rpc/employee_daily_queue') reads++; });
+  let reads = 0, probes = 0;
+  staff.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/rest/v1/rpc/employee_daily_queue') reads++;
+    if (path === '/rest/v1/rpc/queue_revision_token') probes++;
+  });
   const headers = {authorization:'Bearer '+auth,'content-type':'application/json'};
   async function join(n, site, service, retry=false) {
     const first = 'Guest'+String(n).padStart(3,'0');
@@ -41,12 +45,16 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   const duration = Math.round(performance.now()-batchStart);
   const row = name=>staff.getByRole('row').filter({hasText:name+' Fixture'});
   const marker = (tab,ticket)=>tab.getByText('#'+ticket.ticket_number,{exact:true});
-  await staff.getByRole('region',{name:'Queue activity'}).getByRole('row').nth(60).waitFor({timeout:connected ? 2000 : 35000});
+  await staff.getByRole('region',{name:'Queue activity'}).getByRole('row').nth(60).waitFor({timeout:connected ? 2000 : 8000});
   await row('Guest059').waitFor();
   assert.equal(new Set([...heads,...tickets].map(t=>t.appointment_id)).size,60);
   assert.equal((await pool.query('SELECT count(*) FROM appointments')).rows[0].count,'60');
-  assert.ok(reads-before < 56,'Burst triggered a full employee read per arrival');
+  assert.ok(reads-before < (connected ? 56 : 4),'Too many full employee reads during burst');
   console.log('PASS 56 arrivals in seven batches of eight with seven concurrent duplicate requests;',duration,'ms;',reads-before,'staff appointment reads by convergence');
+  if (!connected) {
+    await staff.locator('[data-queue-connection=polling]').waitFor();
+    await second.locator('[data-queue-connection=polling]').waitFor();
+  }
   const status = await page('/status');
   await status.locator('#confirmation').fill(heads[3].confirmation_code);
   await status.getByRole('button',{name:'Find My Status'}).click();
@@ -57,7 +65,7 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
     await change;
     const elapsed = Math.round(performance.now()-start);
     metrics.set(key,[...(metrics.get(key) || []),elapsed]);
-    assert.ok(elapsed < (connected ? 2000 : 35000),key+' took '+elapsed+'ms');
+    assert.ok(elapsed < (connected ? 2000 : 8000),key+' took '+elapsed+'ms');
   }
   let lastProbe;
   for (let i=0; i<3; i++) {
@@ -97,5 +105,7 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   }
   const final = await pool.query("SELECT status, count(*)::int AS n FROM appointments GROUP BY status ORDER BY status::text");
   assert.deepEqual(final.rows,[{status:'checked_in',n:60},{status:'completed',n:3}]);
+  if (connected) assert.equal(probes, 0, 'Healthy socket must not issue fallback probes');
+  console.log('PASS staff HTTP reads during load:', probes, 'revision checks,', reads, 'queue reads');
   for (const [label,samples] of metrics) console.log(connected ? 'CONNECTED' : 'POLLING',label,'ms',samples.join(','));
 }

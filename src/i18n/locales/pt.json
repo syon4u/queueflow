@@ -9,7 +9,9 @@
     "select": "Selecionar",
     "back": "Voltar",
     "actions": "Ações",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "queuePolling": "As atualizações ao vivo foram interrompidas. A fila é verificada periodicamente.",
+    "queueStale": "Não foi possível atualizar a fila. Os dados exibidos podem estar desatualizados."
   },
   "landing": {
     "headerTitle": "QueueFlow",

@@ -15,7 +15,7 @@ node tests/edge-handlers.mjs
 VITE_QUEUEFLOW_TARGET=local VITE_SUPABASE_URL=http://127.0.0.1:54321 VITE_SUPABASE_PUBLISHABLE_KEY=synthetic-build-only npx vite build
 ```
 
-Install a local PostgREST executable (verified with 16.6) and Chromium. Set `POSTGREST_BIN` and `CHROMIUM_BIN` to their executable paths. Run `npm --prefix tests/integration run test:browser`, then `npm --prefix tests/integration run test:browser -- --polling`. Timing starts at the user action and ends when the other portal renders the change. The connected run fails at two seconds. The fallback has a separate 35-second allowance for the longest polling interval.
+Install a local PostgREST executable (verified with 16.6) and Chromium. Set `POSTGREST_BIN` and `CHROMIUM_BIN` to their executable paths. Run `npm --prefix tests/integration run test:browser`, then `npm --prefix tests/integration run test:browser -- --polling`. Timing starts at the user action and ends when the other portal renders the change. The connected run fails at two seconds. The visible, disconnected case has a separate eight-second gate. A separate silent-socket test includes transport failure detection.
 
 After the local-target build, run `node tests/integration/pwa.mjs` with the same Chromium executable. It checks the built worker in a fresh browser, verifies the cache contents and opens a deep link offline. Its loopback proxy rejects all other destinations, including service-worker traffic.
 
@@ -38,6 +38,8 @@ npm --prefix tests/integration run test:browser -- --auth
 npm --prefix tests/integration run test:browser -- --staff-table
 npm --prefix tests/integration run test:browser -- --employees
 npm --prefix tests/integration run test:browser -- --employees --firefox
+QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --outage
+npm --prefix tests/integration run test:browser -- --outage --firefox
 npm --prefix tests/integration run test:browser -- --load
 npm --prefix tests/integration run test:browser -- --load --polling
 ```
@@ -52,48 +54,69 @@ The staff appointments browser gate re-enters a selected-customer booking after 
 
 Staff appointment pages return 25 rows with filtered totals from one snapshot. The browser test searches past 1,030 earlier completions, switches pages and confirms the active ticket is still visible on the daily queue. Database tests on both versions also decode the local publication through PostgreSQL’s pgoutput plugin and verify that a rolled-back check-in produced no committed revision.
 
+## Disconnected refresh and recovery
+
+In each tab, consumers at the same location share a revision channel and a fallback probe. While the socket is healthy, revisions trigger authorized queue reads and the queue views retain a one-minute foreground reconciliation. The SDK uses a five-second WebSocket heartbeat. A local socket-state check detects a stalled closing handshake. Neither check reads queue rows.
+
+While disconnected and visible, the app checks a 32-character change token every 3.0–3.3 seconds after the preceding check finishes. PostgreSQL computes it over the caller-visible location and revision pairs. A changed token triggers a normal authorized query. An unchanged token leaves the full queue alone. Failed probes time out after six seconds and back off exponentially up to 29.7 seconds between attempts. A hidden or offline tab cancels its probe. On return or rejoin, the app catches up and clears the degraded notice after a successful data read.
+
+The browser drill measures a silent socket with no heartbeat replies, visible HTTP failure, retry backoff and recovery while the scoped queue read is held. It counts database requests during healthy idle time, a disconnected idle period and a synthetic Page Visibility change. The arrival appeared on staff in 8,452 ms in Chromium 159 on PostgreSQL 15.8 and 8,414 ms in Firefox 159 on PostgreSQL 17.12, measured from the start of the silent outage. Both tests observed zero database reads during the hidden-tab interval. Timer tests cover a never-acknowledged join, coalescing subscribers, the retry ceiling and a late probe response after rejoin. Hosted WAN behavior, device sleep and operating-system throttling still require independent staging and hardware runs.
+
 ## Two-office load record
 
 The local load case creates 63 tickets across two offices. After four ordered arrivals, 56 joins run eight at a time with seven concurrent same-key retries. Three further arrivals at the second office are timed from the PostgREST join request. Three serves at the first office are timed from the staff button. The second office’s signage excludes the first office’s tickets. At the first office the fourth customer’s estimated wait falls from 82 to 45, 37 and zero minutes.
 
 | Update | Connected samples, ms | Polling samples, ms |
 | --- | --- | --- |
-| Join to staff | 207, 207, 194 | 29,310, 21,072, 20,615 |
-| Join to signage | 194, 193, 185 | 8,898, 9,859, 8,910 |
-| Serve to staff | 271, 193, 187 | 282, 167, 182 |
-| Serve to signage | 369, 281, 281 | 9,646, 8,951, 7,928 |
-| Serve to customer status | 365, 279, 376 | 468, 9,954, 8,917 |
+| Join to staff | 231, 261, 96 | 2,377, 218, 822 |
+| Join to signage | 208, 190, 190 | 2,322, 795, 816 |
+| Serve to staff | 327, 303, 252 | 298, 186, 166 |
+| Serve to signage | 382, 281, 335 | 2,499, 1,982, 2,414 |
+| Serve to customer status | 378, 280, 326 | 976, 886, 854 |
 
-The connected burst took 326 ms with 6 staff appointment reads by convergence. The polling burst took 226 ms with 2 reads. Revision refreshes are batched for 100 ms, with a trailing read when another commit arrives during an outstanding refresh. The connected gate retains the two-second limit. Three observations per action characterize this fixture only. A separate connected probe edits a shared service from 12 to 19 minutes. The third ticket’s wait changed from 24 to 38 minutes in 193 ms on remote status and 193 ms on signage. PostgreSQL tests cover affected and idle offices and a no-op edit.
+The previous revision (`a790a04`) took 20,615–29,310 ms to display disconnected arrivals on the staff screen in the same fixture. The connected burst took 513 ms with 9 full staff queue reads by convergence. The disconnected burst took 409 ms with 2 full reads. Across the entire load case staff made zero fallback probes while connected and 5 while disconnected. Revision refreshes are batched for 100 ms, with a trailing read when another commit arrives during an outstanding refresh. The connected gate retains the two-second limit. A second run using Firefox with the socket blocked displayed the three staff arrivals in 1,975, 955 and 902 ms. Three observations per action characterize this fixture only. A separate connected probe edits a shared service from 12 to 19 minutes. The third ticket’s wait changed from 24 to 38 minutes in 195 ms on remote status and 192 ms on signage. PostgreSQL tests cover affected and idle offices and a no-op edit.
 
 ## Local acceptance record, November 29, 2026
 
-These elapsed times are from the synthetic user action to the rendered update in separate Chromium 159.0.8154.6 contexts. The connected case uses the local revision-to-WebSocket adapter. The fallback case blocks the socket.
+These elapsed times are from the synthetic user action to the rendered update in separate Chromium 159.0.8154.6 contexts against PostgreSQL 15.8. The connected case uses the local revision-to-WebSocket adapter. The fallback case blocks the socket.
 
 | Observed update | Connected | Polling fallback |
 | --- | ---: | ---: |
-| Kiosk walk-in appeared for staff | 294 ms | 25,634 ms |
-| Kiosk walk-in appeared on signage | 302 ms | 4,035 ms |
-| Served customer saw completion | 519 ms | 2,546 ms |
-| Next customer saw position 1 | 524 ms | 9,579 ms |
-| Signage removed the served ticket | 522 ms | 7,085 ms |
-| Kiosk ticket moved to position 1 | 508 ms | 3,552 ms |
-| Mobile displayed the new wait | 513 ms | 30,198 ms |
-| Staff removed the served row | 420 ms | 331 ms |
+| Kiosk walk-in appeared for staff | 347 ms | 1,147 ms |
+| Kiosk walk-in appeared on signage | 363 ms | 2,146 ms |
+| Served customer saw completion | 572 ms | 2,501 ms |
+| Next customer saw position 1 | 596 ms | 2,501 ms |
+| Signage removed the served ticket | 567 ms | 1,996 ms |
+| Kiosk ticket moved to position 1 | 572 ms | 3,648 ms |
+| Mobile displayed the new wait | 593 ms | 3,646 ms |
+| Staff removed the served row | 471 ms | 270 ms |
 
 The next customer's estimated wait fell from 37 to zero minutes. Their own service was configured for eight minutes. These are individual local observations. Repeat across two locations with the real Realtime service and record the distribution.
 
-The PostgreSQL 15.8 restore drill reached a verified write in 394 ms from the cold archive and 480 ms with WAL replay. The corresponding PostgreSQL 17.12 timings were 549 and 278 ms. The clock starts at restore initiation after the archive is prepared. Staging recovery objectives require a separate measurement with representative size, authentication and storage.
+The PostgreSQL 15.8 restore drill reached a verified write in 459 ms from the cold archive and 766 ms with WAL replay. The corresponding PostgreSQL 17.12 timings were 498 ms and 1,075 ms. The clock starts at restore initiation after the archive is prepared. Staging recovery objectives require a separate measurement with representative size, authentication and storage.
 
 ## Migration reconciliation
 
-The operator reported 68 hosted versions, 23 in Git, and two matching versions at the original comparison. This branch now has 32 migration files. The owner also reported PostgreSQL 15.8 UTC, 42 public tables with RLS, 92 public policies, 34 user triggers across public and auth, and only appointments in the public Realtime publication. These counts cannot establish object definitions or grants. The hosted inventory is owner-supplied and needs a fresh, sanitized manifest for reconciliation. Matching version IDs alone cannot establish schema or statement equivalence.
+The operator reported 68 hosted versions, 23 in Git, and two matching versions at the original comparison. This branch now has 33 migration files. The owner also reported PostgreSQL 15.8 UTC, 42 public tables with RLS, 92 public policies, 34 user triggers across public and auth, and only appointments in the public Realtime publication. These counts cannot establish object definitions or grants. The hosted inventory is owner-supplied and needs a fresh, sanitized manifest for reconciliation. Matching version IDs alone cannot establish schema or statement equivalence.
 
 1. Have the staging owner supply a sanitized hosted version manifest (one 14-digit version per line) and a schema-only dump from an approved snapshot. Keep dumps outside Git. Record the project, timestamp, PostgreSQL version, CLI version, and timezone. Retain grants, policy predicates, trigger bindings, publications, function owners, search paths and extension versions. Remove any embedded secrets before sharing.
 2. Establish an isolated baseline from that reviewed schema, using synthetic identities and rows. Produce the baseline and candidate dumps with the same pg_dump binary, schema selection and flags. Compare the supplied baseline with the candidate before and after applying each reviewed forward change in isolation.
 3. Run `python3 scripts/reconcile-migrations.py hosted-versions.txt baseline.sql candidate.sql` offline. It reports version sets and schema digests. Exit code 1 means the inputs differ or could not be validated. Inspect the local schema diff and map each unmatched version to specific objects and the migration statements that produced them.
 4. Review the actual type and uniqueness of `user_roles`, every RLS policy and definer RPC, signup and capacity triggers, queue windows and UTC boundaries, exposed schemas, and the Realtime publication. Test grants with distinct anonymous, customer, staff, manager, Power User, combined-role and admin sessions. Preserve existing assignment and location boundaries. Treat unmatched objects as unresolved until their owning migration or baseline can be identified.
 5. Apply the resulting reviewed forward migration to isolated staging. Verify a clean restore there, repeat the full browser journey and capture connected/fallback timings before authorizing a release. The offline comparison emits no repair or replay commands.
+
+### Read-only staging catalog comparison
+
+Use an approved staging project and a catalog reader with independently issued credentials. Supply the non-production project reference independently in `QUEUEFLOW_STAGING_PROJECT_REF` and the command argument. Set `QUEUEFLOW_TARGET=staging` and provide `QUEUEFLOW_STAGING_DB_USER` and `QUEUEFLOW_STAGING_DB_PASSWORD` through the operator’s secret environment. The collector constructs the direct database hostname from the reference and verifies TLS. Supply the staging CA through Node’s trusted CA configuration if needed. The same production identifier guards the browser target and this CLI. Custom hosts, poolers and connection strings are outside this command’s interface.
+
+```sh
+node scripts/staging-catalog.mjs capture "$EXPECTED_STAGING_REF" > candidate.json
+node scripts/staging-catalog.mjs compare "$EXPECTED_STAGING_REF" reviewed.json candidate.json
+```
+
+Keep the snapshots outside Git. Capture reads only PostgreSQL catalogs in one repeatable-read, read-only transaction and rolls back. Its output includes object names and definition fingerprints. The comparison runs entirely offline. Use a separately reviewed reference for the same staging project. Exit 0 means the captured catalog matched and the queue boundary checks passed. Exit 1 reports drift or a failed boundary check. Exit 2 means the inputs, target or capture could not be verified.
+
+The inventory covers public and queue-private relations, columns, constraints, indexes, policies, routines and enums, schema and default grants, selected API role flags, user triggers including Auth, extension versions and the Realtime publication. Independent checks require the two revision columns, read-only API access, RLS, publication membership, the invoker token function and the staff action’s execute boundary. Keep reviewing the full schema dump, role memberships, provider settings and migration provenance. A matching catalog covers only the tracked metadata. Local tests exercise the actual collector on PostgreSQL 15.8 and 17.12, the CLI against synthetic files, and refusal of the production reference before any network call.
 
 ## Remaining release gates
 

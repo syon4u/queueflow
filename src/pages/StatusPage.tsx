@@ -1,3 +1,4 @@
+import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ const StatusPage: React.FC = () => {
   }, [lookupMethod]);
   const {
     data: statusData,
+    connection,
     isLoading,
     error,
     refetch
@@ -98,6 +100,7 @@ const StatusPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4">
       <div className="max-w-md mx-auto">
+        <QueueConnectionNotice connection={connection} />
         {/* Header */}
         <div className="flex items-center mb-6">
           <Button asChild variant="ghost" size="icon" className="mr-3">
