@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter } from '@/components/ui/sidebar';
+import { useSidebar, Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter } from '@/components/ui/sidebar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
@@ -51,17 +51,18 @@ export const BaseSidebar: React.FC<BaseSidebarProps> = ({
   const {
     t
   } = useTranslation();
+  const { setOpenMobile } = useSidebar();
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    window.location.href = '/login';
+    window.location.assign(import.meta.env.BASE_URL + 'auth');
   };
   const getInitials = (email: string) => {
     if (!email) return userRole.charAt(0).toUpperCase();
     return email.charAt(0).toUpperCase();
   };
   return <Sidebar className="border-r bg-white">
-      <SidebarHeader className="p-4 border-b bg-gradient-to-r from-bc-blue to-bc-teal">
-        <div className="text-white">
+      <SidebarHeader className="p-4 border-b bg-slate-100 text-slate-900">
+        <div>
           <h2 className="text-lg font-semibold mb-1">{title}</h2>
           <p className="text-sm text-slate-950">{subtitle}</p>
         </div>
@@ -75,7 +76,7 @@ export const BaseSidebar: React.FC<BaseSidebarProps> = ({
             <SidebarGroupContent>
               <SidebarMenu className="space-y-1 bg-slate-50">
                 {group.items.map(item => <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton onClick={() => onItemChange(item.id)} isActive={activeItem === item.id} className={`
+                    <SidebarMenuButton onClick={() => { onItemChange(item.id); setOpenMobile(false); }} aria-current={activeItem === item.id ? 'page' : undefined} isActive={activeItem === item.id} className={`
                         w-full justify-start p-3 rounded-lg transition-all duration-200 group
                         ${activeItem === item.id ? 'bg-black text-white shadow-sm' : 'hover:bg-muted text-muted-foreground hover:text-foreground'}
                       `}>
@@ -92,7 +93,7 @@ export const BaseSidebar: React.FC<BaseSidebarProps> = ({
             </SidebarGroupContent>
           </SidebarGroup>)}
 
-        <SidebarGroup className="mt-6">
+        {quickActions.length > 0 && <SidebarGroup className="mt-6">
           <SidebarGroupLabel className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-2">
             Quick Actions
           </SidebarGroupLabel>
@@ -106,7 +107,7 @@ export const BaseSidebar: React.FC<BaseSidebarProps> = ({
                 </SidebarMenuItem>)}
             </SidebarMenu>
           </SidebarGroupContent>
-        </SidebarGroup>
+        </SidebarGroup>}
       </SidebarContent>
 
       <SidebarFooter className="p-4 border-t bg-muted/50">
@@ -123,7 +124,7 @@ export const BaseSidebar: React.FC<BaseSidebarProps> = ({
           </Badge>
         </div>
         
-        <Button variant="ghost" onClick={handleLogout} className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors">
+        <Button variant="ghost" onClick={handleLogout} className="w-full justify-start text-red-800 hover:text-red-900 hover:bg-destructive/10 transition-colors">
           <LogOut className="h-4 w-4 mr-2" />
           {t('auth.logout')}
         </Button>

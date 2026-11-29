@@ -3,6 +3,7 @@ import React from 'react';
 import { QueueOperationsPanel } from './QueueOperationsPanel';
 import { QueueStatsCards } from './QueueStatsCards';
 import { SharedQueueTable } from './SharedQueueTable';
+import { useQueue } from '@/context/QueueContext';
 import { useAuth } from '@/context/AuthContext';
 
 interface UnifiedQueueManagementProps {
@@ -17,6 +18,9 @@ export const UnifiedQueueManagement: React.FC<UnifiedQueueManagementProps> = ({
   showAllStatuses = false
 }) => {
   const { role } = useAuth();
+
+  const { queueReadFailed } = useQueue();
+  if (queueReadFailed) return <SharedQueueTable variant={variant} />;
 
   // Determine actual variant based on user role if not explicitly set
   const effectiveVariant = variant === 'admin' || role === 'admin' ? 'admin' : 'staff';

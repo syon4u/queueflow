@@ -1,9 +1,7 @@
 
 import React, { useState } from 'react';
-import { useAuth } from '@/context/AuthContext';
-import { useTranslation } from 'react-i18next';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { QueueProvider } from '@/context/QueueContext';
+import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
+import { QueueProvider, useQueue } from '@/context/QueueContext';
 import { useStaffNotifications } from '@/hooks/useStaffNotifications';
 import { StaffSidebar } from '@/components/layout/StaffSidebar';
 import { StaffMainContent } from '@/components/staff/StaffMainContent';
@@ -11,30 +9,20 @@ import StaffShortcuts from '@/components/staff/StaffShortcuts';
 import { useAppData } from '@/hooks/useAppData';
 
 const StaffPageContent = () => {
-  const { user, role } = useAuth();
   // Only the small public lists gate first paint. The Appointments and
   // Customer Search sections fetch the appointments table themselves when
   // they mount; `refetch` still invalidates whichever lists are on screen.
   const { refetch: refreshAppointments, isLoading } = useAppData({ appointments: false });
-  const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState('basic-queue');
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false);
   
   // Enable staff notifications
   useStaffNotifications();
 
-  const handleStatusChange = () => {
-    console.log('StaffPage - handleStatusChange called');
-    refreshAppointments();
-  };
-
+  const { refreshQueue } = useQueue();
   const handleRefresh = () => {
-    console.log('StaffPage - handleRefresh called');
     refreshAppointments();
-  };
-
-  const handleNotificationClick = () => {
-    console.log('Notification center clicked');
+    refreshQueue();
   };
 
   const handleSettingsClick = () => {
@@ -60,13 +48,13 @@ const StaffPageContent = () => {
           notificationCount={0}
         />
         
-        <SidebarInset className="flex-1">
+        <SidebarInset className="flex-1 min-w-0">
+          <SidebarTrigger className="m-2 md:hidden" />
           <StaffMainContent
             activeSection={activeSection}
             onRefresh={handleRefresh}
-            onNotificationClick={handleNotificationClick}
             onSettingsClick={handleSettingsClick}
-            onStatusChange={handleStatusChange}
+            onStatusChange={handleRefresh}
           />
         </SidebarInset>
       </div>

@@ -15,6 +15,7 @@ interface PerformanceReport {
 function reportOptions(timeRange: string, locationId?: string) {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return queryOptions({
+    retry: (attempt, error) => !('code' in error && error.code === '42501') && attempt < 2,
     queryKey: ['performance-report', timeRange, timezone, locationId],
     queryFn: async () => {
       const { startDate, endDate } = getDateRange(timeRange);

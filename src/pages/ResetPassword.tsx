@@ -1,4 +1,5 @@
 
+import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 
 const ResetPassword = () => {
+  const { t } = useTranslation();
+  const [invalid, setInvalid] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -22,13 +25,17 @@ const ResetPassword = () => {
   useEffect(() => {
     // The Auth client consumes the recovery callback before this lazy route mounts.
     let active = true;
+    if ([window.location.hash.slice(1), window.location.search.slice(1)].some(part => {
+      const params = new URLSearchParams(part);
+      return params.has('error') || params.has('error_code');
+    })) { setInvalid(true); return; }
     supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       if (data.session) setReady(true);
-      else navigate('/auth', { replace: true });
-    }).catch(() => { if (active) navigate('/auth', { replace: true }); });
+      else setInvalid(true);
+    }).catch(() => { if (active) setInvalid(true); });
     return () => { active = false; };
-  }, [navigate]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,10 +79,6 @@ const ResetPassword = () => {
           description: 'Your password has been successfully updated.',
         });
         
-        // Redirect to login after 3 seconds
-        setTimeout(() => {
-          navigate('/auth');
-        }, 3000);
       }
     } catch (error) {
       toast({
@@ -88,6 +91,10 @@ const ResetPassword = () => {
     }
   };
 
+  if (invalid) return <main className="max-w-md mx-auto space-y-4 p-6">
+    <p role="alert">{t('auth.invalidRecovery')}</p>
+    <Button onClick={() => navigate('/auth?recovery=1', {replace:true})}>{t('auth.requestRecovery')}</Button>
+  </main>;
   if (isSuccess) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -97,10 +104,10 @@ const ResetPassword = () => {
               <CheckCircle className="h-12 w-12 mx-auto text-green-600" />
               <h2 className="text-xl font-semibold">Password Updated Successfully</h2>
               <p className="text-muted-foreground">
-                Your password has been updated. You will be redirected to sign in shortly.
+                {t('auth.updated')}
               </p>
               <Button onClick={() => navigate('/auth')} className="w-full">
-                Sign In Now
+                {t('auth.continue')}
               </Button>
             </div>
           </CardContent>
@@ -126,7 +133,7 @@ const ResetPassword = () => {
             <div className="space-y-2">
               <Label htmlFor="new-password">New Password</Label>
               <Input
-                id="new-password"
+                id="new-password" autoComplete="new-password"
                 type="password"
                 placeholder="Enter new password"
                 value={password}
@@ -139,7 +146,7 @@ const ResetPassword = () => {
             <div className="space-y-2">
               <Label htmlFor="confirm-password">Confirm Password</Label>
               <Input
-                id="confirm-password"
+                id="confirm-password" autoComplete="new-password"
                 type="password"
                 placeholder="Confirm new password"
                 value={confirmPassword}

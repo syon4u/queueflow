@@ -5,7 +5,7 @@
     "create": "Create account",
     "description": "Create an unverified customer account. The customer must verify ownership before signing in.",
     "email": "Email address",
-    "created": "Account created. Email verification is pending.",
+    "created": "Account created. Email verification is pending. The account holder can select “Forgot your password?” at sign-in to verify their address and choose a password.",
     "exists": "An account with this email already exists.",
     "disabled": "Account provisioning is disabled.",
     "unknown": "Could not confirm account creation. Retry with the same email address."

@@ -1,4 +1,6 @@
 
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/context/AuthContext';
 import React from 'react';
 import { 
   Users, 
@@ -21,6 +23,8 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
   onSectionChange,
   notificationCount = 0
 }) => {
+  const { t } = useTranslation();
+  const { roles } = useAuth();
   const navigationGroups = [
     {
       label: 'Queue Management',
@@ -33,7 +37,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
         },
         {
           id: 'enhanced-queue',
-          label: 'Enhanced Queue',
+          label: t('staff.queueActivity'),
           icon: Users,
           description: 'Advanced queue management'
         }
@@ -50,9 +54,9 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
         },
         {
           id: 'customer-search',
-          label: 'Customer Search',
+          label: t('staff.searchQueue'),
           icon: Search,
-          description: 'Search and view customer history'
+          description: t('staff.searchScope')
         },
         {
           id: 'documents',
@@ -68,7 +72,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
     {
       label: 'Admin Portal',
       icon: Settings,
-      onClick: () => window.open('/admin', '_blank'),
+      onClick: () => window.location.assign(import.meta.env.BASE_URL + 'admin'),
       iconColor: 'text-blue-600'
     }
   ];
@@ -79,7 +83,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
       subtitle="QueueFlow"
       userRole="Staff Member"
       navigationGroups={navigationGroups}
-      quickActions={quickActions}
+      quickActions={roles.includes('admin') ? quickActions : []}
       activeItem={activeSection}
       onItemChange={onSectionChange}
     />

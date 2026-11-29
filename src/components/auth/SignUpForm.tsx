@@ -1,4 +1,5 @@
 
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ interface SignUpFormProps {
 }
 
 export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) => {
+  const { t } = useTranslation();
   const [formData, setFormData] = useState<SignUpFormData>({
     email: '',
     password: '',
@@ -94,7 +96,7 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) =
       </div>
       <Button type="submit" className="w-full" disabled={isLoading}>
         {isLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-        Create Staff Account
+        {t('auth.createAccount')}
       </Button>
     </form>
   );

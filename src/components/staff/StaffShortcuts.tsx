@@ -20,13 +20,10 @@ const StaffShortcuts: React.FC<StaffShortcutsProps> = ({ open, onClose }) => {
   const { t } = useTranslation();
   
   const shortcuts = [
-    { key: 'N', description: t('staff.shortcuts.nextCustomer') },
-    { key: 'S', description: t('staff.shortcuts.markServed') },
-    { key: 'X', description: t('staff.shortcuts.markNoShow') },
-    { key: 'A', description: t('staff.shortcuts.markAvailable') },
-    { key: 'B', description: t('staff.shortcuts.markBusy') },
-    { key: 'O', description: t('staff.shortcuts.markOffline') },
-    { key: '?', description: t('staff.shortcuts.showHelp') },
+    { key: 'Tab / Shift+Tab', description: t('staff.moveFocus') },
+    { key: 'Enter / Space', description: t('staff.activateControl') },
+    { key: 'Esc', description: t('staff.dismissDialog') },
+    { key: 'Ctrl+B / ⌘B', description: t('staff.toggleNavigation') },
   ];
   
   return (

@@ -3,8 +3,11 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 import { createServer } from 'vite';
+import { startAuth, checkAuth } from './local-auth.mjs';
+import { checkQueueLoad } from './load.mjs';
+import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
 import { seedReport, checkReport } from './reports.mjs';
 import { checkAccounts } from './accounts.mjs';
@@ -34,7 +37,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
   const connected = !process.argv.includes('--polling');
   const sockets = await queueSockets(pool, origin, connected);
   console.log(connected ? 'Local connected protocol fixture' : 'Polling fallback with sockets blocked');
-  let server, browser, startupError;
+  let server, browser, auth, startupError;
   rest.on('error', error => { startupError = error; });
   try {
     for (let i = 0; i < 60; i++) {
@@ -44,23 +47,26 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await delay(200);
     }
     assert.ok((await fetch(api + '/locations')).ok);
+    if (process.argv.includes('--auth')) auth = await startAuth({pool, apiUri, origin, secret});
     server = await createServer({
       root: fileURLToPath(new URL('../../', import.meta.url)), mode: 'test', logLevel: 'error',
       define: { 'import.meta.env.VITE_QUEUEFLOW_TARGET': JSON.stringify('local'), 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(origin),
         'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(token({ role: 'anon' })) },
       server: { host: '127.0.0.1', port: uiPort, strictPort: true, hmr: false,
-        proxy: { '/rest/v1': { target: api, rewrite: p => p.replace(/^\/rest\/v1/, '') } } },
+        proxy: { ...(auth && {'/auth/v1': {target:auth.url, rewrite:p => p.replace(/^\/auth\/v1/, '')}}), '/rest/v1': { target: api, rewrite: p => p.replace(/^\/rest\/v1/, '') } } },
     });
     await server.listen();
-    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN, headless: true });
-    async function page(route, actor, timezoneId) {
-      const context = await browser.newContext({ serviceWorkers: 'block', timezoneId });
+    const engine = process.argv.includes('--firefox') ? firefox : chromium;
+    browser = await engine.launch({ executablePath: engine === chromium ? process.env.CHROMIUM_BIN : process.env.FIREFOX_BIN, headless:true });
+    console.log('Browser', engine.name(), browser.version());
+    async function page(route, actor, timezoneId, viewport) {
+      const context = await browser.newContext({ serviceWorkers: 'block', timezoneId, viewport });
       await sockets.attach(context);
       await context.route('**/*', r => {
         const url = new URL(r.request().url());
         return url.origin === origin && !url.pathname.startsWith('/functions/v1/') ? r.continue() : r.abort();
       });
-      // No hosted Auth or Realtime service. Seed only this local staff session.
+      // Seed a local session only for explicit employee fixtures.
       if (actor) {
         await context.addInitScript(({ session, origin }) => {
           if (location.origin === origin) localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
@@ -75,6 +81,15 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       tab.setDefaultTimeout(45000);
       await tab.goto(origin + route);
       return tab;
+    }
+    if (process.argv.includes('--load')) {
+      await checkQueueLoad({pool,ids,page,api,token,connected}); return;
+    }
+    if (auth) { await checkAuth({page,origin,pool,token}); return; }
+    if (process.argv.includes('--employees')) {
+      await checkEmployees({page, origin, pool, ids});
+      assert.deepEqual(issues, [], 'Employee accessibility checks');
+      return;
     }
     const [staff, sign, booking] = await Promise.all([page('/staff', ids.staff), page('/digital-signage?location=' + ids.site), page('/customer')]);
     await staff.getByRole('button', { name: 'Call Next Customer' }).waitFor();
@@ -469,6 +484,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
   } finally {
     await browser?.close();
     await server?.close();
+    await auth?.close();
     await sockets.close();
     if (rest.pid && rest.exitCode === null && rest.signalCode === null) {
       const stopped = new Promise(resolve => rest.once('close', resolve));

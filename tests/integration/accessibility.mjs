@@ -7,9 +7,14 @@ const require = createRequire(import.meta.url);
 export const issues = [];
 export async function scan(tab, surface) {
   if (!await tab.evaluate(() => !!window.axe)) await tab.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+  // Read the fully open surface, after Radix enter/focus transitions have completed.
+  await tab.evaluate(async () => {
+    const transitions = document.getAnimations().filter(a => Number.isFinite(a.effect?.getTiming().iterations));
+    await Promise.allSettled(transitions.map(a => a.finished));
+  });
   const findings = await tab.evaluate(async () => {
     const result = await window.axe.run(document, {runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}});
-    return result.violations.map(v => ({rule:v.id, controls:v.nodes.map(node => node.target.join(' ') + ' ' + node.html.slice(0,160))}));
+    return result.violations.map(v => ({rule:v.id, controls:v.nodes.map(node => node.target.join(' ') + ' ' + node.html.slice(0,100) + ' ' + node.failureSummary)}));
   });
   if (findings.length) { issues.push({surface,findings}); console.log('Accessibility findings',surface,JSON.stringify(findings)); }
   else console.log('PASS automated WCAG A/AA scan',surface);

@@ -28,6 +28,7 @@ jobs:
         run: |
           npm ci
           npm test
+          QUEUEFLOW_TEST_PG_MAJOR=15 npm test
       - name: Test notification and role boundaries offline
         run: node tests/edge-handlers.mjs
       - name: Install local browser test binaries
@@ -35,13 +36,24 @@ jobs:
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/postgrest.tar.xz" https://github.com/PostgREST/postgrest/releases/download/v16.6/postgrest-v16.6-linux-static-x86-64.tar.xz
           echo "335ea29f00145705fb569b1268b9c8e53d062f8f6f9188192e92ea3781d2dca1  $RUNNER_TEMP/postgrest.tar.xz" | sha256sum --check
           tar -xf "$RUNNER_TEMP/postgrest.tar.xz" -C "$RUNNER_TEMP" postgrest
+          mkdir -p "$RUNNER_TEMP/queueflow-auth"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/auth.tar.gz" https://github.com/supabase/auth/releases/download/v2.177.0/auth-v2.177.0-x86.tar.gz
+          echo "fa48b1c1df11576c87b23e7f189ac6f01cd95265244eed7ff8a4e647858a0428  $RUNNER_TEMP/auth.tar.gz" | sha256sum --check
+          tar -xf "$RUNNER_TEMP/auth.tar.gz" -C "$RUNNER_TEMP/queueflow-auth" auth migrations
           tests/integration/node_modules/.bin/playwright-core install --with-deps --only-shell chromium
+          tests/integration/node_modules/.bin/playwright-core install --with-deps firefox
       - name: Test connected and polling browser journeys
         env:
+          GOTRUE_BIN: ${{ runner.temp }}/queueflow-auth/auth
           POSTGREST_BIN: ${{ runner.temp }}/postgrest
         run: |
           npm --prefix tests/integration run test:browser
           npm --prefix tests/integration run test:browser -- --polling
+          npm --prefix tests/integration run test:browser -- --employees
+          npm --prefix tests/integration run test:browser -- --employees --firefox
+          npm --prefix tests/integration run test:browser -- --auth
+          npm --prefix tests/integration run test:browser -- --load
+          npm --prefix tests/integration run test:browser -- --load --polling
       - name: Build
         run: npx vite build
         env:

@@ -16,6 +16,7 @@ export const useAuthPageLogic = () => {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
+  const [confirmationRequired, setConfirmationRequired] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const state = location.state as LocationState;
@@ -43,6 +44,7 @@ export const useAuthPageLogic = () => {
   const handleSignIn = async (email: string, password: string) => {
     setIsLoading(true);
     setError(null);
+    setConfirmationRequired(false);
 
     try {
       const { error } = await signIn(email, password);
@@ -78,6 +80,7 @@ export const useAuthPageLogic = () => {
   }) => {
     setIsLoading(true);
     setError(null);
+    setConfirmationRequired(false);
 
     // Validate passwords match
     if (formData.password !== formData.confirmPassword) {
@@ -94,7 +97,7 @@ export const useAuthPageLogic = () => {
     }
 
     try {
-      const { error } = await signUp(formData.email, formData.password, {
+      const { error, confirmationRequired } = await signUp(formData.email, formData.password, {
         first_name: formData.firstName,
         last_name: formData.lastName
       });
@@ -107,11 +110,7 @@ export const useAuthPageLogic = () => {
           variant: 'destructive'
         });
       } else {
-        toast({
-          title: 'Account Created!',
-          description: 'Welcome to the staff portal',
-        });
-        // User will be automatically signed in and redirected
+        setConfirmationRequired(!!confirmationRequired);
       }
     } catch (error) {
       console.error('Sign up error:', error);
@@ -128,6 +127,7 @@ export const useAuthPageLogic = () => {
     isLoading,
     error,
     state,
+    confirmationRequired,
     handleSignIn,
     handleSignUp
   };

@@ -116,6 +116,18 @@
     "totalWaiting": "Total de clientes em espera"
   },
   "staff": {
+    "alertsUnavailable": "Não foi possível carregar as notificações.",
+    "noAlerts": "Nenhuma notificação no momento.",
+    "deviceAlerts": "Ativar notificações no dispositivo",
+    "moveFocus": "Mover o foco entre controles",
+    "activateControl": "Ativar o botão em foco",
+    "dismissDialog": "Fechar a caixa de diálogo",
+    "toggleNavigation": "Abrir ou fechar a navegação",
+    "queueActivity": "Atividade da fila",
+    "searchQueue": "Pesquisar na fila",
+    "searchScope": "Pesquisar por nome na atividade visível da fila",
+    "noMatches": "Nenhum cliente encontrado",
+    "queueUnavailable": "Não foi possível carregar a atividade da fila.",
     "dashboard": "Painel do Funcionário",
     "managementDescription": "Gerenciar compromissos e a fila de clientes",
     "queueManagement": "Fila",
@@ -164,7 +176,7 @@
       "create": "Criar conta",
       "description": "Crie uma conta de cliente não verificada. O cliente deve comprovar a titularidade antes de entrar.",
       "email": "Endereço de e-mail",
-      "created": "Conta criada. A verificação de e-mail está pendente.",
+      "created": "Conta criada. A verificação de e-mail está pendente. O titular pode solicitar a redefinição da senha na tela de login para verificar seu endereço e escolher uma senha.",
       "exists": "Já existe uma conta com este e-mail.",
       "disabled": "A criação de contas está desativada.",
       "unknown": "Não foi possível confirmar a criação da conta. Tente novamente com o mesmo e-mail."
@@ -173,7 +185,15 @@
     "role": "Administrador"
   },
   "auth": {
-    "logout": "Sair"
+    "logout": "Sair",
+    "createAccount": "Criar conta",
+    "portalDescription": "Entre no QueueFlow",
+    "accountDescription": "Entre ou crie uma conta de cliente",
+    "confirmInstructions": "Verifique seu e-mail para confirmar a conta antes de entrar.",
+    "invalidRecovery": "Este link expirou ou é inválido.",
+    "requestRecovery": "Solicitar outro link",
+    "updated": "Sua senha foi atualizada.",
+    "continue": "Continuar"
   },
   "profile": {
     "title": "Perfil"
@@ -204,7 +224,8 @@
       "week": "Semana",
       "month": "Mês",
       "quarter": "Trimestre"
-    }
+    },
+    "unassignedScope": "Sua conta de gerente não tem um escopo de relatórios verificado. Peça ao administrador que confirme os locais autorizados."
   },
   "unauthorized": {
     "title": "Acesso Não Autorizado",

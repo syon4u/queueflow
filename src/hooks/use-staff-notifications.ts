@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { Json } from '@/integrations/supabase/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
@@ -18,13 +18,12 @@ interface StaffNotification {
 }
 
 export const useStaffNotifications = () => {
-  const [notifications, setNotifications] = useState<StaffNotification[]>([]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   // Fetch notifications
-  const { data: notificationData, isLoading } = useQuery({
+  const { data: notifications = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['staff-notifications', user?.id],
     queryFn: async () => {
       if (!user) return [];
@@ -70,7 +69,7 @@ export const useStaffNotifications = () => {
             });
 
             // Browser notification if permission granted
-            if (Notification.permission === 'granted') {
+            if ('Notification' in window && Notification.permission === 'granted') {
               new Notification(newNotification.title, {
                 body: newNotification.message,
                 icon: '/favicon.ico'
@@ -135,17 +134,13 @@ export const useStaffNotifications = () => {
     }
   };
 
-  useEffect(() => {
-    if (notificationData) {
-      setNotifications(notificationData);
-    }
-  }, [notificationData]);
-
   const unreadCount = notifications.filter(n => !n.read).length;
 
   return {
     notifications,
     unreadCount,
+    isError,
+    refetch,
     isLoading,
     markAsRead,
     markAllAsRead,

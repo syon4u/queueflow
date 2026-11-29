@@ -1,5 +1,9 @@
 
-import React from 'react';
+import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -9,18 +13,25 @@ import { Clock, Users } from 'lucide-react';
 interface SharedQueueTableProps {
   variant?: 'staff' | 'admin';
   showAllStatuses?: boolean;
+  searchable?: boolean;
 }
 
 export const SharedQueueTable: React.FC<SharedQueueTableProps> = ({ 
   variant = 'staff',
+  searchable = false,
   showAllStatuses = false 
 }) => {
-  const { customers, getQueuePosition, getEstimatedWaitTime } = useQueue();
+  const { t } = useTranslation();
+  const [name, setName] = useState('');
+  const { queueReadFailed, refreshQueue, customers, getQueuePosition, getEstimatedWaitTime } = useQueue();
 
   // Filter customers based on variant and showAllStatuses
-  const displayCustomers = showAllStatuses 
+  const visible = showAllStatuses
     ? customers 
     : customers.filter(c => c.status === 'waiting' || c.status === 'serving');
+
+  const term = searchable ? name.trim().toLocaleLowerCase() : '';
+  const displayCustomers = term ? visible.filter(customer => customer.name.toLocaleLowerCase().includes(term)) : visible;
 
   const getStatusBadge = (status: string, isCurrentlyServing: boolean) => {
     if (isCurrentlyServing) {
@@ -56,15 +67,22 @@ export const SharedQueueTable: React.FC<SharedQueueTableProps> = ({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Clock className="h-5 w-5" />
-          {variant === 'admin' ? 'Queue Overview' : 'Current Queue'}
+          {searchable ? t('staff.searchQueue') : variant === 'admin' ? 'Queue Overview' : 'Current Queue'}
           {variant === 'admin' && (
             <Badge variant="outline" className="ml-2">Admin View</Badge>
           )}
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {displayCustomers.length > 0 ? (
-          <Table>
+        {searchable && <div className="mb-4 space-y-1">
+          <Label htmlFor="queue-name">{t('staff.searchScope')}</Label>
+          <Input id="queue-name" type="search" value={name} onChange={event => setName(event.target.value)} />
+        </div>}
+        {queueReadFailed ? <div role="alert">
+          <p>{t('staff.queueUnavailable')}</p>
+          <Button onClick={() => refreshQueue()}>{t('public.booking.retry')}</Button>
+        </div> : displayCustomers.length > 0 ? (
+          <Table scrollLabel={t('staff.queueActivity')}>
             <TableHeader>
               <TableRow>
                 <TableHead>Customer</TableHead>
@@ -120,10 +138,10 @@ export const SharedQueueTable: React.FC<SharedQueueTableProps> = ({
           <div className="text-center py-12">
             <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">
-              {showAllStatuses ? 'No Queue Activity' : 'Queue is Empty'}
+              {term ? t('staff.noMatches') : showAllStatuses ? 'No Queue Activity' : 'Queue is Empty'}
             </h3>
             <p className="text-gray-500">
-              {showAllStatuses ? 'No customers in the system' : 'No customers are currently waiting'}
+              {term ? '' : showAllStatuses ? 'No customers in the system' : 'No customers are currently waiting'}
             </p>
           </div>
         )}

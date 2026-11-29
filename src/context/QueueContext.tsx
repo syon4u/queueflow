@@ -22,7 +22,7 @@ export const QueueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [locationId] = useState('default-location');
 
   // Get queue data from database
-  const { customers } = useQueueData();
+  const { customers, queueReadFailed, refreshQueue } = useQueueData();
 
   const currentCustomer = customers.find(c => c.status === 'serving' && c.assignedStaffId === user?.id) ?? null;
 
@@ -47,6 +47,8 @@ export const QueueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   return (
     <QueueContext.Provider value={{
       customers,
+      queueReadFailed,
+      refreshQueue,
       currentCustomer,
       isLoading,
       stats,

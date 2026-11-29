@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { scan } from './accessibility.mjs';
+
+async function reflow(tab, screen) {
+  const size = await tab.evaluate(() => ({width:document.documentElement.clientWidth, content:document.documentElement.scrollWidth}));
+  assert.ok(size.content <= size.width + 1, screen + ' overflows: ' + JSON.stringify(size));
+}
+
+export async function checkEmployees({page, origin, pool, ids}) {
+  const adminId = randomUUID();
+  await pool.query('INSERT INTO profiles(id) VALUES ($1)',[adminId]);
+  await pool.query("INSERT INTO user_roles VALUES ($1,'admin')",[adminId]);
+  await pool.query("SELECT public_create_appointment_once($1,'Alex','Sample','2025550104',NULL,$2,$3,p_check_in=>true)",[randomUUID(),ids.short,ids.site]);
+  await pool.query(`INSERT INTO staff_notification_queue(staff_id,title,message,type,expires_at)
+    VALUES ($1,'Own fixture alert','Routine check','fixture',now()+interval '1 hour'),
+           ($2,'Other fixture alert','Routine check','fixture',now()+interval '1 hour')`,[ids.staff,ids.other]);
+  const staff = await page('/staff',ids.staff,'UTC',{width:320,height:740});
+  const pause = staff.getByRole('button',{name:'Take Break',exact:true});
+  await pause.waitFor();
+  await reflow(staff,'staff');
+  const scroll = staff.getByRole('region',{name:'Queue activity'});
+  await scroll.focus();
+  await staff.keyboard.press('ArrowRight');
+  await staff.waitForFunction(() => document.activeElement?.scrollLeft > 0);
+  await scan(staff,'staff narrow queue');
+  const menu = staff.getByRole('button',{name:'Toggle Sidebar'});
+  await menu.press('Enter');
+  await staff.getByRole('dialog',{name:'Navigation'}).waitFor();
+  await scan(staff,'staff navigation');
+  assert.equal(await staff.locator('[data-sidebar=trigger]').getAttribute('aria-expanded'),'true');
+  await staff.keyboard.press('Escape');
+  await staff.waitForFunction(() => document.activeElement?.getAttribute('data-sidebar') === 'trigger');
+  await menu.press('Enter');
+  await staff.getByRole('button',{name:'Search queue'}).press('Enter');
+  const search = staff.getByRole('searchbox');
+  await search.fill('absent');
+  await staff.getByText('No matching customers',{exact:true}).waitFor();
+  await search.fill('aLeX');
+  await staff.getByRole('row').filter({hasText:'Alex Sample'}).waitFor();
+  await menu.press('Enter');
+  await staff.getByRole('button',{name:'Queue activity'}).press('Enter');
+  await staff.getByRole('button',{name:'Call Next Customer'}).press('Enter');
+  await staff.getByRole('button',{name:'Mark Served'}).press('Enter');
+  await staff.getByRole('row').filter({hasText:'Alex Sample'}).getByText('Completed',{exact:true}).waitFor();
+  assert.equal((await pool.query("SELECT count(*) FROM staff_actions WHERE action_type IN ('call_customer','mark_served')")).rows[0].count,'2');
+  const feed = r=>r.fulfill({status:503,json:{message:'Synthetic interruption'}});
+  const path = origin+'/rest/v1/appointments?*';
+  await staff.route(path,feed);
+  await staff.getByRole('button',{name:'Refresh',exact:true}).press('Enter');
+  await staff.getByRole('alert').filter({hasText:'Queue activity could not be loaded.'}).waitFor();
+  assert.equal(await staff.getByRole('button',{name:'Call Next Customer'}).count(),0);
+  await staff.unroute(path,feed);
+  await staff.getByRole('button',{name:'Retry',exact:true}).press('Enter');
+  await staff.getByRole('row').filter({hasText:'Alex Sample'}).waitFor();
+  await staff.getByRole('button',{name:/Notifications/}).press('Enter');
+  const inbox = staff.getByRole('dialog',{name:'Notifications'});
+  await inbox.getByText('Own fixture alert').waitFor();
+  assert.equal(await inbox.getByText('Other fixture alert').count(),0);
+  await staff.keyboard.press('Escape');
+  await pause.press('Enter');
+  const start = staff.getByRole('dialog').getByRole('button',{name:/Start .* min break/});
+  await scan(staff,'staff break dialog');
+  const availability = origin+'/rest/v1/rpc/set_my_staff_availability';
+  await staff.route(availability,r=>r.fulfill({status:503,json:{message:'Synthetic interruption'}}),{times:1});
+  await start.press('Enter');
+  await staff.getByRole('dialog').getByRole('alert').filter({hasText:'There was a problem setting your break status'}).waitFor();
+  assert.equal((await pool.query('SELECT availability_status FROM profiles WHERE id=$1',[ids.staff])).rows[0].availability_status,'available');
+  await start.press('Enter');
+  await staff.getByRole('dialog').waitFor({state:'hidden'});
+  await staff.getByRole('button',{name:'Set Active',exact:true}).press('Enter');
+  await pause.waitFor();
+  await staff.context().close();
+
+  const admin = await page('/admin',adminId,'UTC',{width:390,height:844});
+  const accounts = admin.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:'Accounts'});
+  await accounts.waitFor();
+  await reflow(admin,'admin');
+  await scan(admin,'admin narrow dashboard');
+  await accounts.press('Enter');
+  await admin.getByRole('region',{name:'Accounts',exact:true}).waitFor();
+  const email = admin.getByLabel('Email address',{exact:true});
+  await email.fill('employee-check@example.invalid');
+  const fn = origin+'/functions/v1/admin-provision-account';
+  await admin.route(fn,r=>r.fulfill({status:503,json:{result:'disabled'}}));
+  await admin.getByRole('button',{name:'Create account',exact:true}).press('Enter');
+  await admin.getByRole('status').filter({hasText:/provisioning is disabled/}).waitFor();
+  assert.equal(await email.inputValue(),'employee-check@example.invalid');
+  await reflow(admin,'accounts');
+  await scan(admin,'admin account failure');
+  await admin.setViewportSize({width:1024,height:768});
+  await reflow(admin,'tablet accounts');
+  await admin.context().close();
+  console.log('PASS employee keyboard, narrow and tablet reflow, failed break retry and provisioning disabled');
+}

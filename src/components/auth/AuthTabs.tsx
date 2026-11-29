@@ -1,4 +1,5 @@
 
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -26,7 +27,8 @@ export const AuthTabs: React.FC<AuthTabsProps> = ({
   onSignIn,
   onSignUp
 }) => {
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const { t } = useTranslation();
+  const [showForgotPassword, setShowForgotPassword] = useState(() => new URLSearchParams(window.location.search).get('recovery') === '1');
 
   return (
     <Card>
@@ -35,7 +37,7 @@ export const AuthTabs: React.FC<AuthTabsProps> = ({
         <CardDescription>
           {showForgotPassword 
             ? 'Reset your password to regain access to your account'
-            : 'Sign in to your staff account or create a new one'
+            : t('auth.accountDescription')
           }
         </CardDescription>
       </CardHeader>

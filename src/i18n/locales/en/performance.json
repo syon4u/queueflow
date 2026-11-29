@@ -20,5 +20,6 @@
     "week": "Week",
     "month": "Month",
     "quarter": "Quarter"
-  }
+  },
+  "unassignedScope": "Your manager account has no verified reporting scope. Ask your administrator to confirm which offices you can report on."
 }

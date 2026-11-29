@@ -37,11 +37,14 @@ const StaffBreakDialog: React.FC<StaffBreakDialogProps> = ({
     getDuration
   } = useStaffBreak(onBreakStatusChange);
 
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => { if (open) setFailed(false); }, [open]);
   const onSubmit = async () => {
+    setFailed(false);
     const success = await handleTakeBreak();
     if (success) {
       onOpenChange(false);
-    }
+    } else setFailed(true);
   };
 
   return (
@@ -62,6 +65,7 @@ const StaffBreakDialog: React.FC<StaffBreakDialogProps> = ({
           
         </div>
 
+        {failed && <p role="alert">{t('staff.breakErrorDescription')}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('common.cancel')}

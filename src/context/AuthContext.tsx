@@ -11,7 +11,7 @@ interface AuthContextType {
   roles: UserRoleType[];
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: unknown }>;
-  signUp: (email: string, password: string, userData?: Record<string, unknown>) => Promise<{ error?: unknown }>;
+  signUp: (email: string, password: string, userData?: Record<string, unknown>) => Promise<{ error?: unknown; confirmationRequired?: boolean }>;
   signInWithGoogle: () => Promise<{ error?: unknown }>;
   signOut: () => Promise<void>;
 }
@@ -92,15 +92,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signUp = async (email: string, password: string, userData?: Record<string, unknown>) => {
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: userData,
-          emailRedirectTo: `${window.location.origin}/`
+          emailRedirectTo: new URL(import.meta.env.BASE_URL + 'auth', window.location.origin).href
         }
       });
-      return { error };
+      return { error, confirmationRequired: !error && !data.session };
     } catch (error) {
       return { error };
     }
@@ -111,7 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/`
+          redirectTo: new URL(import.meta.env.BASE_URL + 'auth', window.location.origin).href
         }
       });
       return { error };

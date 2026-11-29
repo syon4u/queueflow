@@ -27,9 +27,16 @@ await withCluster(async ({ pool, ids }) => {
   await assert.rejects(query(report, reportArgs), /permission denied/);
   await assert.rejects(query(report, reportArgs, signedUp), /Employee assignment required/);
   assert.deepEqual(await query(report,[...reportArgs.slice(0,3),randomUUID()],ids.staff),{staff:[], services:[], daily:[]});
+  const manager = randomUUID();
+  await pool.query('INSERT INTO profiles(id,location_id) VALUES ($1,$2)',[manager,ids.site]);
+  await pool.query("INSERT INTO user_roles VALUES ($1,'manager')",[manager]);
+  for (const filter of [null,ids.site,randomUUID()]) {
+    await assert.rejects(query(report,[...reportArgs.slice(0,3),filter],manager), /Manager report location scope/);
+  }
   const dual = randomUUID();
   await pool.query('INSERT INTO profiles(id) VALUES ($1)', [dual]);
   await pool.query("INSERT INTO user_roles VALUES ($1,'staff'), ($1,'manager')",[dual]);
+  assert.deepEqual(await query(report,reportArgs,dual),{daily:[],staff:[],services:[]});
   assert.deepEqual(await query('public.current_account_roles()', [], dual), ['manager','staff']);
   assert.deepEqual(await query('public.current_account_roles()', [], signedUp), ['customer']);
   assert.equal(await query('(SELECT count(*)::int FROM user_roles)', [], dual), 0);

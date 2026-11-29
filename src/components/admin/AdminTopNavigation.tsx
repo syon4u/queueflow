@@ -48,6 +48,7 @@ export const AdminTopNavigation: React.FC<AdminTopNavigationProps> = ({
               return (
                 <Button
                   key={id}
+                  id={'admin-nav-' + id}
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -56,8 +57,8 @@ export const AdminTopNavigation: React.FC<AdminTopNavigationProps> = ({
                   className={cn(
                     'gap-2 rounded-md',
                     isActive
-                      ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-slate-900 text-white hover:bg-slate-800 hover:text-white'
+                      : 'text-slate-700 hover:text-slate-900'
                   )}
                 >
                   <Icon className="h-4 w-4" />

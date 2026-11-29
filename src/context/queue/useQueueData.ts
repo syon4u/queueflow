@@ -26,7 +26,7 @@ export const useQueueData = () => {
   const { user, role } = useAuth();
   
   const enabled = !!user && ['staff', 'power_user', 'admin'].includes(role || '');
-  const { data: appointmentsData = [], refetch } = useQuery({
+  const { data: appointmentsData = [], isError, refetch } = useQuery({
     queryKey: ['queue-appointments', user?.id],
     queryFn: async () => {
       // "Today" and the queue window are defined once in src/lib/dateRanges.ts so
@@ -99,5 +99,5 @@ export const useQueueData = () => {
   });
 
   useQueueRefresh(enabled, undefined, refetch);
-  return { customers: appointmentsData || [] };
+  return { customers: appointmentsData || [], queueReadFailed:isError, refreshQueue:refetch };
 };

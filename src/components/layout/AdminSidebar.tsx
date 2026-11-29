@@ -63,7 +63,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     {
       label: 'Power User Portal',
       icon: LayoutDashboard,
-      onClick: () => window.open('/power-user', '_blank'),
+      onClick: () => window.location.assign(import.meta.env.BASE_URL + 'power-user'),
       iconColor: 'text-green-600'
     }
   ];

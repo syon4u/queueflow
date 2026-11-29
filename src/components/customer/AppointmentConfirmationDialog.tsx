@@ -19,24 +19,24 @@ const AppointmentConfirmationDialog = ({
   const { t } = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md bg-white text-slate-950">
         <DialogHeader>
           <div className="mx-auto">
             <CheckCircle className="h-12 w-12 text-green-500" />
           </div>
           <DialogTitle className="text-center">{t('public.booking.confirmation.title')}</DialogTitle>
-          <DialogDescription className="text-center">
+          <DialogDescription className="text-center text-slate-700">
             {t('public.booking.confirmation.description')}
           </DialogDescription>
         </DialogHeader>
         
         <div className="flex flex-col items-center py-4">
           <div className="text-center mb-4">
-            <div className="text-sm text-muted-foreground">{t('public.booking.confirmation.codeLabel')}</div>
+            <div className="text-sm text-slate-700">{t('public.booking.confirmation.codeLabel')}</div>
             <div className="text-2xl font-bold mt-1">{confirmationCode}</div>
           </div>
           
-          <div className="text-center text-sm text-muted-foreground max-w-xs mx-auto">
+          <div className="text-center text-sm text-slate-700 max-w-xs mx-auto">
             <p>{t('public.booking.confirmation.keepCode')}</p>
           </div>
         </div>

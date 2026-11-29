@@ -116,6 +116,18 @@
     "totalWaiting": "Total kliyan k ap tann"
   },
   "staff": {
+    "alertsUnavailable": "Notifikasyon yo pa t ka chaje.",
+    "noAlerts": "Pa gen notifikasyon kounye a.",
+    "deviceAlerts": "Aktive notifikasyon sou aparèy la",
+    "moveFocus": "Deplase ant kontwòl yo",
+    "activateControl": "Aktive bouton ki gen fokis la",
+    "dismissDialog": "Fèmen dyalòg la",
+    "toggleNavigation": "Ouvri oswa fèmen navigasyon an",
+    "queueActivity": "Aktivite nan liy lan",
+    "searchQueue": "Chèche nan liy lan",
+    "searchScope": "Chèche non kliyan nan aktivite ou ka wè yo",
+    "noMatches": "Pa gen kliyan ki koresponn",
+    "queueUnavailable": "Aktivite nan liy lan pa t ka chaje.",
     "dashboard": "Tablo Pèsonèl",
     "managementDescription": "Jere randevou ak fil kliyan",
     "queueManagement": "Fil",
@@ -164,7 +176,7 @@
       "create": "Kreye yon kont",
       "description": "Kreye yon kont kliyan ki poko verifye. Kliyan an dwe verifye se kont pa li anvan li konekte.",
       "email": "Adrès imèl",
-      "created": "Kont lan kreye. Verifikasyon imèl la annatant.",
+      "created": "Kont lan kreye. Verifikasyon imèl la annatant. Moun ki gen kont lan ka mande yon nouvo modpas sou paj koneksyon an pou verifye adrès li epi chwazi yon modpas.",
       "exists": "Gen yon kont deja ak adrès imèl sa a.",
       "disabled": "Kreyasyon kont dezaktive.",
       "unknown": "Nou pa t ka konfime kreyasyon kont lan. Eseye ankò ak menm adrès imèl la."
@@ -173,7 +185,15 @@
     "role": "Administratè"
   },
   "auth": {
-    "logout": "Dekonekte"
+    "logout": "Dekonekte",
+    "createAccount": "Kreye yon kont",
+    "portalDescription": "Konekte sou QueueFlow",
+    "accountDescription": "Konekte oswa kreye yon kont kliyan",
+    "confirmInstructions": "Tcheke imèl ou pou konfime kont ou anvan ou konekte.",
+    "invalidRecovery": "Lyen pou chanje modpas sa a ekspire oswa li pa valab.",
+    "requestRecovery": "Mande yon lòt lyen",
+    "updated": "Modpas ou chanje.",
+    "continue": "Kontinye"
   },
   "profile": {
     "title": "Pwofil"
@@ -204,7 +224,8 @@
       "week": "Semèn",
       "month": "Mwa",
       "quarter": "Trimès"
-    }
+    },
+    "unassignedScope": "Kont responsab ou a poko gen biwo ki verifye pou rapò. Mande administratè a konfime biwo ou ka fè rapò sou yo."
   },
   "unauthorized": {
     "title": "Aksè San Otorizasyon",

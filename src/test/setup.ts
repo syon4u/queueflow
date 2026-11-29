@@ -20,7 +20,7 @@ vi.mock('@/integrations/supabase/client', () => ({
     rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
     from: vi.fn(() => {
       const q: Record<string, unknown> = {};
-      for (const m of ['select','insert','update','delete','eq','neq','in','order','limit','gte','lte','ilike','single','maybeSingle','range']) {
+      for (const m of ['select','insert','update','delete','eq','neq','in','order','limit','gte','gt','lte','or','is','ilike','single','maybeSingle','range']) {
         q[m] = vi.fn(() => q);
       }
       q.then = (res: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res);

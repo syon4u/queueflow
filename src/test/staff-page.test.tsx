@@ -15,6 +15,7 @@ vi.mock('../context/AuthContext', () => {
   const auth = {
     user: { id: 'mock-user-id', email: 'test@example.com' },
     role: 'staff',
+    roles: ['staff'],
     loading: false,
     signIn: vi.fn(), signOut: vi.fn(), signUp: vi.fn(),
   };

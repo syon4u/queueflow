@@ -25,6 +25,7 @@ CREATE TABLE customers (
   created_at timestamptz DEFAULT now()
 );
 CREATE TABLE profiles (id uuid PRIMARY KEY, availability_status text, unavailable_reason text, unavailable_since timestamptz, first_name text, last_name text, email text, status text, updated_at timestamptz);
+ALTER TABLE profiles ADD COLUMN location_id uuid REFERENCES locations;
 CREATE TABLE user_roles (user_id uuid REFERENCES profiles, role text, PRIMARY KEY(user_id, role));
 CREATE FUNCTION public.get_current_user_role() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT coalesce((SELECT role FROM public.user_roles WHERE user_id = auth.uid() LIMIT 1), 'customer')

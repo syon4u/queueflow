@@ -1,10 +1,11 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Bell, Settings, RefreshCw } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Bell, Keyboard, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import StaffStatusSection from './StaffStatusSection';
-import { EnhancedQueueManagement } from './EnhancedQueueManagement';
+import { SharedQueueTable } from '@/components/shared/queue/SharedQueueTable';
 import EnhancedAppointmentTable from './EnhancedAppointmentTable';
 import { UnifiedQueueManagement } from '@/components/shared/queue/UnifiedQueueManagement';
 import { UndoActionButton } from './UndoActionButton';
@@ -15,7 +16,6 @@ import { useStaffNotifications } from '@/hooks/use-staff-notifications';
 interface StaffMainContentProps {
   activeSection: string;
   onRefresh: () => void;
-  onNotificationClick: () => void;
   onSettingsClick: () => void;
   onStatusChange: () => void;
 }
@@ -23,12 +23,11 @@ interface StaffMainContentProps {
 export const StaffMainContent: React.FC<StaffMainContentProps> = ({
   activeSection,
   onRefresh,
-  onNotificationClick,
   onSettingsClick,
   onStatusChange
 }) => {
   const { t } = useTranslation();
-  const { unreadCount, requestNotificationPermission } = useStaffNotifications();
+  const { notifications, unreadCount, isLoading: loadingAlerts, isError: failedAlerts, refetch, requestNotificationPermission } = useStaffNotifications();
 
   const renderSectionContent = () => {
     switch (activeSection) {
@@ -44,7 +43,10 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
         );
 
       case 'enhanced-queue':
-        return <EnhancedQueueManagement locationId="" />;
+        return <UnifiedQueueManagement variant="staff" showAllStatuses />;
+
+      case 'customer-search':
+        return <SharedQueueTable searchable showAllStatuses />;
 
       case 'appointments':
         return <EnhancedAppointmentTable />;
@@ -66,10 +68,10 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
   };
 
   return (
-    <main className="flex-1 overflow-auto">
+    <div className="min-w-0 flex-1">
       {/* Header */}
       <div className="border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
-        <div className="flex h-16 items-center px-6">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-6">
           <div className="flex items-center gap-4 flex-1">
             <div>
               <h1 className="text-xl font-semibold">{t('staff.dashboard')}</h1>
@@ -79,7 +81,7 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
             </div>
           </div>
           
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <UndoActionButton />
             
             <Button
@@ -92,39 +94,43 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
               {t('common.refresh')}
             </Button>
             
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                requestNotificationPermission();
-                onNotificationClick();
-              }}
-              className="relative gap-2"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <Badge className="absolute -top-1 -right-1 h-5 w-5 p-0 text-xs">
-                  {unreadCount}
-                </Badge>
-              )}
-              {t('staff.notifications')}
-            </Button>
-            
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="ghost" size="sm" className="relative gap-2">
+                  <Bell className="h-4 w-4" />
+                  {unreadCount > 0 && <Badge variant="secondary">{unreadCount}</Badge>}
+                  {t('staff.notifications')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[85vh] overflow-auto">
+                <DialogHeader><DialogTitle>{t('staff.notifications')}</DialogTitle></DialogHeader>
+                {failedAlerts ? <div role="alert">
+                  <p>{t('staff.alertsUnavailable')}</p>
+                  <Button onClick={() => refetch()}>{t('public.booking.retry')}</Button>
+                </div> : loadingAlerts ? <p role="status">{t('common.loading')}</p> :
+                  notifications.length ? <ul className="space-y-3">{notifications.map(item =>
+                    <li key={item.id}><strong>{item.title}</strong><p>{item.message}</p></li>
+                  )}</ul> : <p>{t('staff.noAlerts')}</p>}
+                {'Notification' in window && Notification.permission === 'default' &&
+                  <Button onClick={requestNotificationPermission}>{t('staff.deviceAlerts')}</Button>}
+              </DialogContent>
+            </Dialog>
+
             <Button
               variant="ghost"
               size="sm"
               onClick={onSettingsClick}
               className="gap-2"
             >
-              <Settings className="h-4 w-4" />
-              {t('common.settings')}
+              <Keyboard className="h-4 w-4" />
+              {t('staff.keyboardShortcuts')}
             </Button>
           </div>
         </div>
       </div>
 
       {/* Content */}
-      <div className="p-6 space-y-6">
+      <div className="p-3 sm:p-6 space-y-6">
         {/* Status and Availability Section */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <StaffStatusSection onStatusChange={onStatusChange} />
@@ -134,6 +140,6 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
         {/* Main Content */}
         {renderSectionContent()}
       </div>
-    </main>
+    </div>
   );
 };

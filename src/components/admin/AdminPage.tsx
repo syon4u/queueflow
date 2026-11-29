@@ -2,7 +2,6 @@
 import React, { Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/context/AuthContext';
 import { QueueProvider } from '@/context/QueueContext';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -104,50 +103,23 @@ export const AdminPage: React.FC = () => {
   return (
     <QueueProvider>
       <AppLayout sidebar={sidebar} header={header}>
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsContent value="dashboard">
-            <DashboardTab />
-          </TabsContent>
-          
-          <TabsContent value="accounts"><AccountsTab /></TabsContent>
-          <TabsContent value="communication">
-            <CommunicationTemplatesTab />
-          </TabsContent>
-          
-          <TabsContent value="settings">
-            <SystemSettingsTab />
-          </TabsContent>
-          
-          <TabsContent value="security">
-            <SecurityMetricsTab />
-          </TabsContent>
-          
-          <TabsContent value="sms-commands">
-            <SMSCommandsTab />
-          </TabsContent>
-          
-          <TabsContent value="advanced-analytics">
+        <section aria-labelledby={'admin-nav-' + activeTab} className="mt-2">
+          {activeTab === 'dashboard' && (<DashboardTab />)}
+          {activeTab === 'accounts' && (<AccountsTab />)}
+          {activeTab === 'communication' && (<CommunicationTemplatesTab />)}
+          {activeTab === 'settings' && (<SystemSettingsTab />)}
+          {activeTab === 'security' && (<SecurityMetricsTab />)}
+          {activeTab === 'sms-commands' && (<SMSCommandsTab />)}
+          {activeTab === 'advanced-analytics' && (
             <Suspense fallback={<TabFallback />}>
               <AdvancedAnalyticsTab />
             </Suspense>
-          </TabsContent>
-          
-          <TabsContent value="capacity-management">
-            <CapacityManagementTab />
-          </TabsContent>
-          
-          <TabsContent value="capacity-throttling">
-            <CapacityThrottlingTab />
-          </TabsContent>
-          
-          <TabsContent value="queue-flow-2">
-            <QueueFlow2Tab />
-          </TabsContent>
-          
-          <TabsContent value="backend-health">
-            <BackendHealthCheck />
-          </TabsContent>
-        </Tabs>
+          )}
+          {activeTab === 'capacity-management' && (<CapacityManagementTab />)}
+          {activeTab === 'capacity-throttling' && (<CapacityThrottlingTab />)}
+          {activeTab === 'queue-flow-2' && (<QueueFlow2Tab />)}
+          {activeTab === 'backend-health' && (<BackendHealthCheck />)}
+        </section>
       </AppLayout>
     </QueueProvider>
   );

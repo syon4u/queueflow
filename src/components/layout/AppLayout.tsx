@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 
 interface AppLayoutProps {
   sidebar: React.ReactNode;
@@ -19,17 +19,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     <SidebarProvider>
       <div className={`min-h-screen flex w-full ${className}`}>
         {sidebar}
-        <SidebarInset className="flex-1 w-full">
+        <SidebarInset className="flex-1 min-w-0">
+          <SidebarTrigger className="m-2 md:hidden" />
           {header && (
             <div className="bg-white border-b w-full">
               {header}
             </div>
           )}
-          <main className="flex-1 p-6 w-full">
+          <div className="flex-1 p-3 sm:p-6 w-full">
             <div className="w-full mx-auto">
               {children}
             </div>
-          </main>
+          </div>
         </SidebarInset>
       </div>
     </SidebarProvider>

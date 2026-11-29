@@ -25,7 +25,8 @@ const PerformanceReportPage = () => {
   const [activeTab, setActiveTab] = useState('summary');
   const [timeRange, setTimeRange] = useState('week');
   
-  const { data: report, isLoading, isError: failed, refetch } = usePerformanceReport(timeRange);
+  const { data: report, isLoading, isError: failed, error, refetch } = usePerformanceReport(timeRange);
+  const missingScope = error?.message === 'Manager report location scope is not configured';
   const { staff: staffMetrics, services: serviceMetrics, daily: dailyMetrics } = report ?? {};
   const downloadReport = () => {
     if (!report || failed || isLoading) return;
@@ -134,8 +135,8 @@ const PerformanceReportPage = () => {
                 <ScrollArea className="h-[calc(100vh-300px)] pr-4">
                   {failed ? (
                     <div role="alert" className="p-6">
-                      <p>{t('performance.loadError')}</p>
-                      <Button variant="outline" onClick={() => void refetch()}>{t('public.booking.retry')}</Button>
+                      <p>{t(missingScope ? 'performance.unassignedScope' : 'performance.loadError')}</p>
+                      {!missingScope && <Button variant="outline" onClick={() => void refetch()}>{t('public.booking.retry')}</Button>}
                     </div>
                   ) : isLoading ? (
                     <div className="flex justify-center py-12">

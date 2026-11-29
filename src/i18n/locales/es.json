@@ -116,6 +116,18 @@
     "totalWaiting": "Total de clientes en espera"
   },
   "staff": {
+    "alertsUnavailable": "No se pudieron cargar las notificaciones.",
+    "noAlerts": "No hay notificaciones actuales.",
+    "deviceAlerts": "Activar notificaciones del dispositivo",
+    "moveFocus": "Mover el foco entre controles",
+    "activateControl": "Activar el botón seleccionado",
+    "dismissDialog": "Cerrar el diálogo",
+    "toggleNavigation": "Abrir o cerrar la navegación",
+    "queueActivity": "Actividad de la cola",
+    "searchQueue": "Buscar en la cola",
+    "searchScope": "Buscar por nombre en la actividad visible de la cola",
+    "noMatches": "No se encontraron clientes",
+    "queueUnavailable": "No se pudo cargar la actividad de la cola.",
     "dashboard": "Panel de Personal",
     "managementDescription": "Administrar citas y la cola de clientes",
     "queueManagement": "Cola",
@@ -164,7 +176,7 @@
       "create": "Crear cuenta",
       "description": "Cree una cuenta de cliente sin verificar. El cliente debe verificar su identidad antes de iniciar sesión.",
       "email": "Correo electrónico",
-      "created": "Cuenta creada. La verificación del correo está pendiente.",
+      "created": "Cuenta creada. La verificación del correo está pendiente. El titular puede solicitar el restablecimiento de la contraseña al iniciar sesión para verificar su correo y elegir una contraseña.",
       "exists": "Ya existe una cuenta con este correo.",
       "disabled": "La creación de cuentas está desactivada.",
       "unknown": "No se pudo confirmar la creación de la cuenta. Vuelva a intentarlo con el mismo correo."
@@ -173,7 +185,15 @@
     "role": "Administrador"
   },
   "auth": {
-    "logout": "Cerrar Sesión"
+    "logout": "Cerrar Sesión",
+    "createAccount": "Crear cuenta",
+    "portalDescription": "Inicia sesión en QueueFlow",
+    "accountDescription": "Inicia sesión o crea una cuenta de cliente",
+    "confirmInstructions": "Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.",
+    "invalidRecovery": "Este enlace ha caducado o no es válido.",
+    "requestRecovery": "Solicitar otro enlace",
+    "updated": "Se ha actualizado tu contraseña.",
+    "continue": "Continuar"
   },
   "profile": {
     "title": "Perfil"
@@ -204,7 +224,8 @@
       "week": "Semana",
       "month": "Mes",
       "quarter": "Trimestre"
-    }
+    },
+    "unassignedScope": "Su cuenta de gerente no tiene un ámbito de informes verificado. Pida al administrador que confirme las oficinas autorizadas."
   },
   "unauthorized": {
     "title": "Acceso No Autorizado",
