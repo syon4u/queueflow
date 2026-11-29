@@ -1,0 +1,172 @@
+import assert from 'node:assert/strict';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright-core';
+import { createServer } from 'vite';
+import { withCluster, freePort } from './cluster.mjs';
+
+// Tailwind resolves its project config from the process working directory.
+process.chdir(fileURLToPath(new URL('../../', import.meta.url)));
+
+await withCluster(async ({ pool, ids, apiUri }) => {
+  const secret = randomBytes(48).toString('hex');
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  function token(claims) {
+    const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const payload = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({ ...claims, exp });
+    return payload + '.' + createHmac('sha256', secret).update(payload).digest('base64url');
+  }
+
+  const apiPort = await freePort(), uiPort = await freePort();
+  const api = 'http://127.0.0.1:' + apiPort, origin = 'http://127.0.0.1:' + uiPort;
+  const rest = spawn(process.env.POSTGREST_BIN || 'postgrest', [], {
+    env: { ...process.env, PGRST_DB_URI: apiUri, PGRST_DB_ANON_ROLE: 'anon', PGRST_DB_SCHEMAS: 'public',
+      PGRST_JWT_SECRET: secret, PGRST_SERVER_HOST: '127.0.0.1', PGRST_SERVER_PORT: String(apiPort) },
+    stdio: 'ignore',
+  });
+  let server, browser, startupError;
+  rest.on('error', error => { startupError = error; });
+  try {
+    for (let i = 0; i < 60; i++) {
+      if (startupError) throw startupError;
+      if (rest.exitCode !== null) throw Error('Local PostgREST exited during startup');
+      if (await fetch(api + '/locations').then(r => r.ok, () => false)) break;
+      await delay(200);
+    }
+    assert.ok((await fetch(api + '/locations')).ok);
+    server = await createServer({
+      root: fileURLToPath(new URL('../../', import.meta.url)), mode: 'test', logLevel: 'error',
+      define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(origin),
+        'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(token({ role: 'anon' })) },
+      server: { host: '127.0.0.1', port: uiPort, strictPort: true, hmr: false,
+        proxy: { '/rest/v1': { target: api, rewrite: p => p.replace(/^\/rest\/v1/, '') } } },
+    });
+    await server.listen();
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN, headless: true });
+    async function page(route, staff = false) {
+      const context = await browser.newContext({ serviceWorkers: 'block' });
+      await context.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+      // No hosted Auth or Realtime service. Seed only this local staff session.
+      if (staff) {
+        await context.addInitScript(({ session, origin }) => {
+          if (location.origin === origin) localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
+        }, { origin, session: {
+          access_token: token({ role: 'authenticated', sub: ids.staff }), refresh_token: randomUUID(),
+          expires_at: exp, expires_in: 3600, token_type: 'bearer',
+          user: { id: ids.staff, role: 'authenticated', aud: 'authenticated', email: 'clerk@example.invalid',
+            app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
+        } });
+      }
+      const tab = await context.newPage();
+      tab.setDefaultTimeout(45000);
+      await tab.goto(origin + route);
+      return tab;
+    }
+    const [staff, sign, booking] = await Promise.all([page('/staff', true), page('/digital-signage?location=' + ids.site), page('/customer')]);
+    await staff.getByRole('button', { name: 'Call Next Customer' }).waitFor();
+    const form = booking.locator('form').filter({ has: booking.locator('#firstName') });
+    async function fillBooking() {
+      await form.locator('#firstName').fill('Alpha');
+      await form.locator('#lastName').fill('Sample');
+      await form.locator('#phone').fill('2025550101');
+      await form.getByRole('combobox').first().click();
+      await booking.getByRole('option', { name: /Long Review/ }).click();
+      await form.getByRole('combobox').nth(1).click();
+      await booking.getByRole('option', { name: /Synthetic Office/ }).click();
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0,10);
+      await form.locator('#preferredDate').fill(tomorrow);
+      await form.locator('#preferredTime').fill('09:00');
+    }
+    await fillBooking();
+    let lostId;
+    await booking.route('**/rpc/public_create_appointment_once', async route => {
+      const response = await route.fetch();
+      assert.equal(response.status(), 200);
+      lostId = (await response.json()).appointment_id;
+      await route.abort('failed');
+    }, { times: 1 });
+    const submit = form.getByRole('button', { name: 'Submit Appointment Request' });
+    await submit.click();
+    await booking.getByText('Booking failed', { exact: true }).first().waitFor();
+    await booking.reload();
+    await fillBooking();
+    await submit.click();
+    const dialog = booking.getByRole('dialog');
+    await dialog.waitFor();
+    const code = (await dialog.innerText()).match(/APT-[0-9A-F]{8}/)[0];
+    assert.equal(code, 'APT-' + lostId.slice(0,8).toUpperCase());
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM appointments')).rows[0].n, 1);
+    console.log('PASS /customer retry after dropped committed response returned the original confirmation');
+    const check = await page('/check-in');
+    await check.locator('#confirmation-code').fill(code);
+    await check.getByRole('button', { name: 'Find Appointment' }).click();
+    await check.getByRole('button', { name: 'Check Me In' }).click();
+    await check.getByText("You're checked in!", { exact: true }).waitFor();
+    const statusA = await page('/status');
+    await statusA.locator('#confirmation').fill(code);
+    await statusA.getByRole('button', { name: 'Find My Status' }).click();
+    await statusA.getByText('#1', { exact: true }).waitFor();
+    const kiosk = await page('/kiosk');
+    await kiosk.getByRole('button', { name: /Synthetic Office/ }).click();
+    await kiosk.getByRole('button', { name: /Short Visit/ }).click();
+    await kiosk.locator('#firstName').fill('Beta');
+    await kiosk.locator('#lastName').fill('Example');
+    await kiosk.locator('#phone').fill('2025550102');
+    const arrival = kiosk.waitForResponse(r => r.url().endsWith('/rpc/public_create_appointment_once'));
+    const atWalk = Date.now();
+    await kiosk.getByRole('button', { name: 'Generate Ticket' }).click();
+    const walk = await (await arrival).json();
+    await kiosk.getByText('#2', { exact: true }).waitFor();
+
+    async function observed(label, at, fn) {
+      await fn();
+      console.log('PASS', label, ((Date.now()-at)/1000).toFixed(1) + 's');
+    }
+    const statusB = await page('/status');
+    await statusB.locator('#confirmation').fill(walk.confirmation_code);
+    await statusB.getByRole('button', { name: 'Find My Status' }).click();
+    await statusB.getByText('#2', { exact: true }).waitFor();
+    await statusB.getByText(/37 min wait/).waitFor();
+    const ticket = (tab, id) => tab.getByText('#' + id.slice(-8).toUpperCase(), { exact: true });
+    const row = (name) => staff.getByRole('row').filter({ hasText: name });
+    await Promise.all([
+      observed('signage saw walk-in', atWalk, () => ticket(sign,walk.appointment_id).waitFor()),
+      observed('staff saw walk-in', atWalk, () => row('Beta Example').waitFor()),
+    ]);
+    for (const [name,id] of [['Alpha Sample',lostId],['Beta Example',walk.appointment_id]]) {
+      assert.equal(await row(name).count(),1);
+      assert.equal(await ticket(sign,id).count(),1);
+    }
+    await staff.getByRole('button', { name: 'Call Next Customer' }).click();
+    await row('Beta Example').getByText('37 min', {exact:true}).waitFor();
+    await sign.getByText('37 min estimated wait', {exact:true}).waitFor();
+    const atServed = Date.now();
+    await staff.getByRole('button', { name: 'Mark Served' }).click();
+
+    await Promise.all([
+      observed('staff removed served row', atServed, () => row('Alpha Sample').waitFor({ state:'detached' })),
+      observed('signage removed served ticket', atServed, () => ticket(sign,lostId).waitFor({state:'detached'})),
+      observed('customer A saw completion', atServed, () => statusA.getByText('Service Completed', {exact:true}).waitFor()),
+      observed('customer B moved to #1', atServed, () => statusB.getByText('#1', {exact:true}).waitFor()),
+    ]);
+    await statusB.getByText(/0 min wait/).waitFor();
+    await row('Beta Example').getByText('0 min', {exact:true}).first().waitFor();
+    await sign.getByText('0 min estimated wait', {exact:true}).waitFor();
+    assert.equal(await row('Beta Example').count(),1);
+    assert.equal(await ticket(sign,walk.appointment_id).count(),1);
+    const { rows } = await pool.query('SELECT public_find_appointment(p_code=>$1) AS next', [walk.confirmation_code]);
+    assert.equal(rows[0].next.estimated_wait_minutes,0);
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM appointments')).rows[0].n,2);
+    console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
+  } finally {
+    await browser?.close();
+    await server?.close();
+    if (rest.pid && rest.exitCode === null && rest.signalCode === null) {
+      const stopped = new Promise(resolve => rest.once('close', resolve));
+      rest.kill();
+      await stopped;
+    }
+  }
+});

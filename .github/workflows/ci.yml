@@ -21,6 +21,11 @@ jobs:
         run: npm run lint
       - name: Test
         run: npx vitest run
+      - name: Test queue transactions on disposable PostgreSQL
+        working-directory: tests/integration
+        run: |
+          npm ci
+          npm test
       - name: Build
         run: npx vite build
         env:

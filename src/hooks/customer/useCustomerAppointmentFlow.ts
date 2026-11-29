@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@/components/ui/use-toast';
-import { createPublicAppointment } from '@/lib/publicQueue';
+import { useBookingRequest } from '@/hooks/useBookingRequest';
 import { getNextBusinessDay } from '@/utils/businessHours';
 import { CustomerAppointmentData } from './useSimpleAppointmentForm';
 
 export const useCustomerAppointmentFlow = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const bookingRequest = useBookingRequest('booking');
   const { t } = useTranslation();
 
   /** Books the appointment and returns its confirmation code, or null on failure (after toasting). */
@@ -20,7 +21,7 @@ export const useCustomerAppointmentFlow = () => {
           ? new Date(`${customerData.preferredDate}T${customerData.preferredTime}`)
           : getNextBusinessDay(new Date());
 
-      const appointment = await createPublicAppointment({
+      const appointment = await bookingRequest.submit({
         firstName: customerData.firstName,
         lastName: customerData.lastName,
         phone: customerData.phone,

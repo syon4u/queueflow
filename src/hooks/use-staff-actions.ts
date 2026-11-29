@@ -164,49 +164,54 @@ export const useStaffActions = () => {
         return false;
       }
 
-      if (action.resource_type === 'appointment' && action.old_data) {
-        // Type cast the JSON data to the expected appointment update format
-        const oldAppointmentData = action.old_data as Record<string, Json | undefined>;
-        
-        // Extract only the fields we want to update (excluding id and other system fields)
-        const updateFields: Record<string, Json | undefined> = {};
-        const allowedFields = [
-          'status', 'scheduled_time', 'check_in_time', 'start_time', 'end_time',
-          'notes', 'reason_for_visit', 'staff_id', 'assigned_staff_id'
-        ];
-        
-        allowedFields.forEach(field => {
-          if (oldAppointmentData[field] !== undefined) {
-            updateFields[field] = oldAppointmentData[field];
-          }
-        });
+      if (['call_customer', 'mark_served', 'mark_no_show'].includes(action.action_type)) {
+        const { error } = await supabase.rpc('undo_staff_queue_transition', { p_action_id: actionId });
+        if (error) throw error;
+      } else {
+        if (action.resource_type === 'appointment' && action.old_data) {
+          // Type cast the JSON data to the expected appointment update format
+          const oldAppointmentData = action.old_data as Record<string, Json | undefined>;
 
-        // Undo appointment changes
-        const { error: undoError } = await supabase
-          .from('appointments')
-          .update(updateFields as AppointmentUpdate)
-          .eq('id', action.resource_id);
+          // Extract only the fields we want to update (excluding id and other system fields)
+          const updateFields: Record<string, Json | undefined> = {};
+          const allowedFields = [
+            'status', 'scheduled_time', 'check_in_time', 'start_time', 'end_time',
+            'notes', 'reason_for_visit', 'staff_id', 'assigned_staff_id'
+          ];
 
-        if (undoError) throw undoError;
+          allowedFields.forEach(field => {
+            if (oldAppointmentData[field] !== undefined) {
+              updateFields[field] = oldAppointmentData[field];
+            }
+          });
+
+          // Undo appointment changes
+          const { error: undoError } = await supabase
+            .from('appointments')
+            .update(updateFields as AppointmentUpdate)
+            .eq('id', action.resource_id);
+
+          if (undoError) throw undoError;
+        }
+
+        // Mark the original as undone so it is not offered again (F38).
+        const { error: markError } = await supabase
+          .from('staff_actions')
+          .update({ undone_at: new Date().toISOString(), can_undo: false })
+          .eq('id', actionId);
+
+        if (markError) throw markError;
+
+        // Log the undo itself as a non-undoable action.
+        await logAction(
+          'undo_action',
+          action.resource_type,
+          action.resource_id,
+          action.new_data,
+          action.old_data,
+          { canUndo: false }
+        );
       }
-
-      // Mark the original as undone so it is not offered again (F38).
-      const { error: markError } = await supabase
-        .from('staff_actions')
-        .update({ undone_at: new Date().toISOString(), can_undo: false })
-        .eq('id', actionId);
-
-      if (markError) throw markError;
-
-      // Log the undo itself as a non-undoable action.
-      await logAction(
-        'undo_action',
-        action.resource_type,
-        action.resource_id,
-        action.new_data,
-        action.old_data,
-        { canUndo: false }
-      );
 
       // Refresh the queue dashboard now instead of waiting for the 30 s poll.
       await queryClient.invalidateQueries({ queryKey: ['queue-appointments'] });

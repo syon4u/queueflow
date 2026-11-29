@@ -15,7 +15,7 @@ export const SharedQueueTable: React.FC<SharedQueueTableProps> = ({
   variant = 'staff',
   showAllStatuses = false 
 }) => {
-  const { customers } = useQueue();
+  const { customers, getQueuePosition, getEstimatedWaitTime } = useQueue();
 
   // Filter customers based on variant and showAllStatuses
   const displayCustomers = showAllStatuses 
@@ -70,7 +70,9 @@ export const SharedQueueTable: React.FC<SharedQueueTableProps> = ({
                 <TableHead>Customer</TableHead>
                 <TableHead>Service</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Wait Time</TableHead>
+                <TableHead>Queue position</TableHead>
+                <TableHead>Estimated wait</TableHead>
+                <TableHead>Time elapsed</TableHead>
                 {variant === 'admin' && <TableHead>Priority</TableHead>}
               </TableRow>
             </TableHeader>
@@ -93,6 +95,8 @@ export const SharedQueueTable: React.FC<SharedQueueTableProps> = ({
                     <TableCell>
                       {getStatusBadge(customer.status, isCurrentlyServing)}
                     </TableCell>
+                    <TableCell>{customer.status === 'waiting' ? `#${getQueuePosition(customer.id)}` : '—'}</TableCell>
+                    <TableCell>{customer.status === 'waiting' ? `${getEstimatedWaitTime(customer.id)} min` : '—'}</TableCell>
                     <TableCell className="flex items-center gap-1">
                       <Clock className="h-4 w-4 text-gray-400" />
                       {waitTime} min

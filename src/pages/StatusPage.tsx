@@ -247,12 +247,10 @@ const StatusPage: React.FC = () => {
                       #{statusData.position}
                     </div>
                     <p className="text-gray-600">{t('public.status.positionLabel')}</p>
-                    {statusData.estimated_wait_time_minutes > 0 && (
-                      <div className="flex items-center justify-center mt-2 text-blue-600">
-                        <Clock className="h-4 w-4 mr-1" />
-                        <span>{t('public.status.waitApprox', { minutes: statusData.estimated_wait_time_minutes })}</span>
-                      </div>
-                    )}
+                    <div className="flex items-center justify-center mt-2 text-blue-600">
+                      <Clock className="h-4 w-4 mr-1" />
+                      <span>{t('public.status.waitApprox', { minutes: statusData.estimated_wait_time_minutes })}</span>
+                    </div>
                   </div>
                 )}
 

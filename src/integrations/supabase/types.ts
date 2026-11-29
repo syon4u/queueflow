@@ -2062,6 +2062,14 @@ export type Database = {
       }
     }
     Functions: {
+      undo_staff_queue_transition: {
+        Args: { p_action_id: string }
+        Returns: boolean
+      }
+      staff_queue_transition: {
+        Args: { p_appointment_id: string; p_action: string }
+        Returns: boolean
+      }
       calculate_demand_patterns: {
         Args: { target_location_id?: string; target_service_id?: string }
         Returns: Json

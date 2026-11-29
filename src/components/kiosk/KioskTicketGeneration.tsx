@@ -82,7 +82,7 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
         services: { name: appointment.service_name, duration: appointment.service_duration },
       }
     : undefined;
-  const queuePosition = appointment?.position ?? 1;
+  const queuePosition = appointment?.position;
 
   const handlePrint = () => {
     window.print();
@@ -176,9 +176,13 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
                 <h4 className="text-xl font-bold text-gray-800 mb-4 text-center">{t('public.kiosk.ticket.queuePosition')}</h4>
                 <div className="text-center">
                   <div className="text-6xl font-bold text-orange-600 mb-2">
-                    #{queuePosition || 1}
+                    {queuePosition != null ? `#${queuePosition}` : '—'}
                   </div>
-                  <p className="text-lg text-gray-700">{t('public.kiosk.ticket.inLine')}</p>
+                  {appointment && <p className="text-lg text-gray-700">{
+                    queuePosition != null
+                      ? t('public.status.waitApprox', { minutes: appointment.estimated_wait_minutes })
+                      : t(`public.statusLabels.${appointment.status}`)
+                  }</p>}
                 </div>
               </div>
             </div>
@@ -201,7 +205,9 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
             )}
 
             <div className="text-center text-lg text-gray-600 mb-6 bg-gray-50 rounded-xl p-4">
-              <p>{t('public.kiosk.ticket.checkInTime', { time: new Date().toLocaleString(i18n.language) })}</p>
+              {appointment?.check_in_time && <p>{t('public.kiosk.ticket.checkInTime', {
+                time: new Date(appointment.check_in_time).toLocaleString(i18n.language),
+              })}</p>}
             </div>
 
             <div className="border-t-2 border-gray-200 pt-6 text-center">

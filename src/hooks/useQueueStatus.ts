@@ -1,7 +1,8 @@
 
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { customerName, findPublicAppointment, isInQueue, PublicAppointmentStatus } from '@/lib/publicQueue';
+import { customerName, findPublicAppointment, isInQueue, PublicAppointmentStatus, type LookupParams } from '@/lib/publicQueue';
 
 interface QueueStatusData {
   appointment_id: string;
@@ -33,36 +34,27 @@ export const useQueueStatus = (
   lastName?: string,
   phone?: string
 ): UseQueueStatusReturn => {
-  const [data, setData] = useState<QueueStatusData | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [lookup, setLookup] = useState<LookupParams | null>(null);
   const { t } = useTranslation();
-
-  const refetch = async () => {
-    if (!confirmationNumber && (!lastName || !phone)) {
-      setError(t('public.status.errors.provideInfo'));
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setData(null);
-
-    try {
-      const appointment = await findPublicAppointment(
-        confirmationNumber ? { code: confirmationNumber } : { lastName, phone }
-      );
-
-      if (!appointment) {
-        setError(t('public.status.errors.notFound'));
-        return;
-      }
+  const result = useQuery({
+    queryKey: ['public-status', lookup],
+    enabled: !!lookup,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: query => {
+      const status = query.state.data?.status;
+      return status === 'scheduled' || status === 'checked_in' || status === 'in_progress' ? 10000 : false;
+    },
+    queryFn: async (): Promise<QueueStatusData | null> => {
+      if (!lookup) return null;
+      const appointment = await findPublicAppointment(lookup);
+      if (!appointment) return null;
 
       const currentWaitTime = appointment.check_in_time
         ? Math.floor((Date.now() - new Date(appointment.check_in_time).getTime()) / 60000)
         : 0;
 
-      setData({
+      return {
         appointment_id: appointment.appointment_id,
         status: appointment.status,
         position: appointment.position ?? undefined,
@@ -78,15 +70,21 @@ export const useQueueStatus = (
         confirmation_code: appointment.confirmation_code,
         location_id: appointment.location_id || '',
         is_checked_in: isInQueue(appointment.status),
-      });
+      };
+    },
+  });
 
-    } catch (err) {
-      console.error('Error fetching queue status:', err);
-      setError(t('public.status.errors.fetchFailed'));
-    } finally {
-      setIsLoading(false);
-    }
+  async function refetch() {
+    const params = confirmationNumber ? { code: confirmationNumber.trim() } : { lastName: lastName?.trim(), phone: phone?.trim() };
+    if (JSON.stringify(params) === JSON.stringify(lookup)) await result.refetch();
+    else setLookup(params);
+  }
+
+  return {
+    data: result.data ?? null,
+    isLoading: result.isLoading,
+    error: result.error ? t('public.status.errors.fetchFailed')
+      : result.isSuccess && !result.data ? t('public.status.errors.notFound') : null,
+    refetch,
   };
-
-  return { data, isLoading, error, refetch };
 };

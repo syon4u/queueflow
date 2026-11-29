@@ -42,34 +42,26 @@ export const useQueueStats = (customers: Customer[]): QueueStats => {
   }, [customers]);
 };
 
-export const useQueueHelpers = (customers: Customer[], stats: QueueStats, currentCustomer: Customer | null) => {
-  const getQueuePosition = (customerId: string) => {
-    const waitingCustomers = customers
-      .filter(c => c.status === 'waiting')
-      .sort((a, b) => {
-        if (a.priority !== b.priority) {
-          return a.priority === 'priority' ? -1 : 1;
-        }
-        return a.joinedAt.getTime() - b.joinedAt.getTime();
-      });
-    
-    const index = waitingCustomers.findIndex(c => c.id === customerId);
-    return index === -1 ? -1 : index + 1;
-  };
-
-  const getEstimatedWaitTime = (customerId: string) => {
-    const position = getQueuePosition(customerId);
-    if (position === -1) return 0;
-    
-    const avgServiceTime = Math.max(stats.averageWaitTime || 15, 10);
-    const estimatedWait = position * avgServiceTime;
-    const bufferTime = currentCustomer ? 5 : 0;
-    
-    return estimatedWait + bufferTime;
-  };
-
+export const useQueueHelpers = (customers: Customer[]) => React.useMemo(() => {
+  const totals = new Map<string | null | undefined, { count: number; minutes: number }>();
+  const positions = new Map<string, { position: number; wait: number }>();
+  function add(customer: Customer) {
+    const ahead = totals.get(customer.locationId) ?? { count: 0, minutes: 0 };
+    if (customer.status === 'waiting') {
+      positions.set(customer.id, { position: ahead.count + 1, wait: ahead.minutes });
+    }
+    totals.set(customer.locationId, {
+      count: ahead.count + 1,
+      minutes: ahead.minutes + (customer.serviceDuration ?? 15),
+    });
+  }
+  customers.filter(c => c.status === 'serving').forEach(add);
+  // useQueueData orders equal arrival times by database timestamp, then UUID.
+  // The stable sort also places legacy rows using their created_at fallback.
+  customers.filter(c => c.status === 'waiting')
+    .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()).forEach(add);
   return {
-    getQueuePosition,
-    getEstimatedWaitTime
+    getQueuePosition: (id: string) => positions.get(id)?.position ?? -1,
+    getEstimatedWaitTime: (id: string) => positions.get(id)?.wait ?? 0,
   };
-};
+}, [customers]);

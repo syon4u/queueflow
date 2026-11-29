@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import KioskPage from '@/pages/KioskPage';
 import { createPublicAppointment } from '@/lib/publicQueue';
@@ -41,7 +41,7 @@ describe('Kiosk walk-in', () => {
       fireEvent.submit(form);
       fireEvent.submit(form);
     });
-    expect(createPublicAppointment).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(createPublicAppointment).toHaveBeenCalledTimes(1));
     expect(createPublicAppointment).toHaveBeenCalledWith(expect.objectContaining({
       firstName: 'Taylor', locationId: 'loc', serviceId: 'svc', checkIn: true,
     }));
@@ -68,10 +68,14 @@ describe('Kiosk walk-in', () => {
         .mockResolvedValueOnce({ appointment_id: 'retried-id' } as Awaited<ReturnType<typeof createPublicAppointment>>);
       const form = fillKioskForm();
       await act(async () => { fireEvent.submit(form); });
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ variant: 'destructive' })));
       expect(screen.getByLabelText(/first name/i)).toHaveValue('Taylor');
       expect(screen.getByRole('button', { name: /generate/i })).toBeEnabled();
       await act(async () => { fireEvent.submit(form); });
+      await screen.findByText('Ticket: retried-id');
+      const [first, retry] = vi.mocked(createPublicAppointment).mock.calls;
+      expect(first[0].requestId).toBeTruthy();
+      expect(retry[0].requestId).toBe(first[0].requestId);
       expect(screen.getByText('Ticket: retried-id')).toBeInTheDocument();
     } finally {
       log.mockRestore();

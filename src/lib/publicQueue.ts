@@ -63,6 +63,7 @@ export interface LookupParams {
 }
 
 export interface CreatePublicAppointmentInput {
+  requestId?: string;
   firstName: string;
   lastName: string;
   phone: string;
@@ -156,7 +157,7 @@ export interface SignageBoard {
   queue_status: 'active' | 'empty' | 'closed';
   capacity: { current: number; maximum: number; utilization_percentage: number };
   queue: {
-    waiting: Array<{ ticket_number: string; customer_name: string; service_name: string; position: number; current_wait_time_minutes: number }>;
+    waiting: Array<{ ticket_number: string; customer_name: string; service_name: string; position: number; estimated_wait_minutes: number; current_wait_time_minutes: number }>;
     currently_serving: Array<{ ticket_number: string; customer_name: string; service_name: string }>;
   };
   last_updated: string;
@@ -177,14 +178,15 @@ export async function getQueueSnapshot(locationId: string): Promise<QueueSnapsho
 }
 
 export async function createPublicAppointment(input: CreatePublicAppointmentInput): Promise<PublicAppointment> {
-  const { data, error } = await rpc<PublicAppointment>('public_create_appointment', {
+  const { data, error } = await rpc<PublicAppointment>(input.requestId ? 'public_create_appointment_once' : 'public_create_appointment', {
+    ...(input.requestId && { p_request_id: input.requestId }),
     p_first_name: input.firstName,
     p_last_name: input.lastName,
     p_phone: input.phone,
     p_email: input.email || null,
     p_service_id: input.serviceId,
     p_location_id: input.locationId,
-    p_scheduled_time: input.scheduledTime ?? new Date().toISOString(),
+    p_scheduled_time: input.scheduledTime ?? null,
     p_reason: input.reason || null,
     p_notes: input.notes || null,
     p_check_in: input.checkIn ?? false,

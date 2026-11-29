@@ -5,6 +5,9 @@ export interface Customer {
   phone?: string;
   email?: string;
   service: string;
+  serviceDuration?: number;
+  locationId?: string | null;
+  assignedStaffId?: string | null;
   priority: 'normal' | 'priority';
   status: 'waiting' | 'serving' | 'served' | 'no_show';
   joinedAt: Date;

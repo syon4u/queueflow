@@ -7,7 +7,7 @@ import { KioskLocationSelector } from '@/components/kiosk/KioskLocationSelector'
 import { KioskTicketGeneration } from '@/components/kiosk/KioskTicketGeneration';
 import { KioskCustomerForm } from '@/components/kiosk/KioskCustomerForm';
 import { useToast } from '@/hooks/use-toast';
-import { createPublicAppointment } from '@/lib/publicQueue';
+import { useBookingRequest } from '@/hooks/useBookingRequest';
 import { useAppData } from '@/hooks/useAppData';
 
 export type KioskStep = 'location' | 'service' | 'customer' | 'ticket';
@@ -27,6 +27,7 @@ interface KioskState {
 
 const KioskPage = () => {
   const { toast } = useToast();
+  const bookingRequest = useBookingRequest('kiosk');
   const { t } = useTranslation();
   const { locations, services, isLoading } = useAppData();
   const requestInFlight = useRef(false);
@@ -98,7 +99,7 @@ const KioskPage = () => {
     setIsSubmitting(true);
     try {
       // Walk-in: create (or reuse) the customer and join the queue right away.
-      const appointment = await createPublicAppointment({
+      const appointment = await bookingRequest.submit({
         firstName: customerData.firstName,
         lastName: customerData.lastName,
         phone: customerData.phone,
@@ -136,6 +137,7 @@ const KioskPage = () => {
 
   const handleStartOver = () => {
     if (requestInFlight.current) return;
+    bookingRequest.reset();
     setKioskState({
       step: 'location',
       selectedLocation: null,

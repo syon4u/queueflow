@@ -30,6 +30,7 @@ interface QueueDisplayData {
       service_name: string;
       position: number;
       current_wait_time_minutes: number;
+      estimated_wait_minutes: number;
     }>;
     currently_serving: Array<{
       ticket_number: string;
@@ -367,7 +368,7 @@ export const DigitalSignageDisplay: React.FC = () => {
                       <div className="text-right">
                         <div className="text-sm">Position {customer.position}</div>
                         <div className="text-xs opacity-60">
-                          {customer.current_wait_time_minutes}m waiting
+                          {customer.estimated_wait_minutes} min estimated wait
                         </div>
                       </div>
                     </div>

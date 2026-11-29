@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { withCluster } from './cluster.mjs';
+
+await withCluster(async ({ pool, ids }) => {
+  // Each operation leases its own connection and commits as its actual API role.
+  async function query(sql, args = [], actor) {
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query(actor ? 'SET LOCAL ROLE authenticated' : 'SET LOCAL ROLE anon');
+      if (actor) await db.query("SELECT set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: actor })]);
+      const result = await db.query('SELECT ' + sql + ' AS value', args);
+      await db.query('COMMIT');
+      return result.rows[0].value;
+    } catch (error) {
+      await db.query('ROLLBACK');
+      throw error;
+    } finally { db.release(); }
+  }
+  const create = (key, name, service = ids.long, walk = false, time = null) => query(
+    "public_create_appointment_once($1,$2,'Fixture','5550101000',p_service_id=>$3,p_location_id=>$4,p_check_in=>$5,p_scheduled_time=>$6)",
+    [key, name, service, ids.site, walk, time]);
+  const check = a => query('public_check_in($1,$2)', [a.appointment_id, a.confirmation_code]);
+  const find = a => query('public_find_appointment(p_code=>$1)', [a.confirmation_code]);
+  const board = () => query('public_signage_board($1)', [ids.site]);
+  const staff = (a, action, actor) => query('staff_queue_transition($1,$2)', [a.appointment_id, action], actor);
+  const count = async (table) => Number((await pool.query('SELECT count(*) FROM ' + table)).rows[0].count);
+  const key = randomUUID(), slot = '2030-11-03T01:30:00-04:00';
+  const bookings = await Promise.all(Array.from({ length: 8 }, () => create(key, 'Alpha', ids.long, false, slot)));
+  const first = bookings[0];
+  assert.equal(new Set(bookings.map(a => a.appointment_id)).size, 1);
+  assert.equal(await count('appointments'), 1);
+  assert.equal(await count('customers'), 1);
+  assert.equal((await create(key, 'Alpha', ids.long, false, '2030-11-03T05:30:00Z')).appointment_id, first.appointment_id);
+  await assert.rejects(create(key, 'Changed', ids.long, false, slot), /different booking/);
+  const slotRace = await Promise.allSettled([1, 2].map(() => create(randomUUID(), 'Alpha', ids.long, false, slot)));
+  assert.equal(slotRace.filter(r => r.status === 'fulfilled').length, 1);
+  assert.match(slotRace.find(r => r.status === 'rejected').reason.message, /slot is full/);
+  assert.equal(await count('queue_private.booking_requests'), 2);
+  console.log('PASS same-key race, conflict, equivalent instants, two-seat slot and failed receipt rollback');
+  await assert.rejects(query('public_check_in($1,$2)', [first.appointment_id, 'wrong']), /does not match/);
+  const arrivals = await Promise.all(Array.from({ length: 6 }, () => check(first)));
+  assert.equal(new Set(arrivals.map(a => a.check_in_time)).size, 1);
+  assert.equal(arrivals[0].position, 1);
+  const walkKey = randomUUID();
+  const walk = await create(walkKey, 'Beta', ids.short, true);
+  assert.equal((await create(walkKey, 'Beta', ids.short, true)).appointment_id, walk.appointment_id);
+  assert.equal(walk.position, 2);
+  assert.equal(walk.estimated_wait_minutes, 37);
+  await assert.rejects(create(randomUUID(), 'Overflow', ids.short, true), /at capacity/);
+  assert.equal((await board()).capacity.current, 2);
+  await assert.rejects(staff(first,'call_customer', null), /permission denied/);
+  await assert.rejects(staff(first,'call_customer', randomUUID()), /unavailable/);
+  await assert.rejects(staff(walk,'call_customer',ids.staff), /earlier ticket/);
+  await pool.query("ALTER TABLE staff_actions ADD CONSTRAINT synthetic_failure CHECK (action_type <> 'call_customer')");
+  await assert.rejects(staff(first,'call_customer',ids.staff), /synthetic_failure/);
+  assert.equal((await find(first)).status, 'checked_in');
+  await pool.query("ALTER TABLE staff_actions DROP CONSTRAINT synthetic_failure");
+  const actors = [ids.staff, ids.other];
+  const claims = await Promise.allSettled(actors.map(actor => staff(first,'call_customer',actor)));
+  assert.equal(claims.filter(r => r.status === 'fulfilled').length, 1);
+  const winner = actors[claims.findIndex(r => r.status === 'fulfilled')];
+  await assert.rejects(staff(first,'mark_served', actors.find(id => id !== winner)), /not being served by you/);
+  await assert.rejects(staff(walk,'call_customer',winner), /current ticket/);
+  assert.equal((await board()).queue.waiting[0].position, 2);
+  assert.equal((await find(walk)).estimated_wait_minutes, 37);
+  const served = await Promise.all([staff(first,'mark_served',winner),staff(first,'mark_served',winner)]);
+  assert.deepEqual(served.sort(), [false,true]);
+  assert.equal(await count('staff_actions'), 2);
+  await assert.rejects(check(first), /completed/);
+  const next = await find(walk);
+  assert.equal(next.position, 1);
+  assert.equal(next.estimated_wait_minutes, 0);
+  assert.equal((await board()).capacity.current, 1);
+  assert.equal((await query('public_queue_snapshot($1)',[ids.site])).estimated_wait_minutes, 8);
+  console.log('PASS idempotent check-in, buffered capacity, staff ownership and atomic audit, signage rank and 37/8-minute workload');
+  await pool.query(`INSERT INTO capacity_settings(location_id,service_id,day_of_week,hour_of_day,max_capacity)
+    VALUES($1,$2,extract(dow FROM now()), extract(hour FROM now()),1)`, [ids.site,ids.short]);
+  await assert.rejects(create(randomUUID(), 'Throttled',ids.short,true), /at capacity/);
+  const completedAction = (await pool.query("SELECT id FROM staff_actions WHERE action_type='mark_served'")).rows[0].id;
+  const undo = () => query('undo_staff_queue_transition($1)', [completedAction], winner);
+  assert.deepEqual((await Promise.all([undo(),undo()])).sort(), [false,true]);
+  assert.equal((await board()).capacity.current, 2);
+  await staff(first,'mark_no_show',winner);
+  assert.equal((await find(walk)).estimated_wait_minutes,0);
+  console.log('PASS concurrent undo recorded once, capacity restored and no-show released the seat');
+  const lastSeat = await Promise.allSettled([1,2].map(() => create(randomUUID(),'Gamma',ids.long,true)));
+  assert.equal(lastSeat.filter(r => r.status === 'fulfilled').length, 1);
+  assert.match(lastSeat.find(r => r.status === 'rejected').reason.message, /at capacity/);
+  await assert.rejects(query('(SELECT count(*) FROM queue_private.booking_requests)'), /permission denied/);
+  assert.equal(await query('(SELECT count(*)::int FROM appointments)'), 0);
+  const legacy = await query("public_create_appointment('Legacy','Fixture','5550101002',p_location_id=>$1,p_service_id=>$2)",[ids.site,ids.long]);
+  assert.equal(legacy.status,'scheduled');
+  const directInsert = () => pool.query(`INSERT INTO appointments(customer_id,service_id,location_id,scheduled_time,status)
+    SELECT customer_id,service_id,location_id,scheduled_time,'scheduled' FROM appointments WHERE id=$1`, [first.appointment_id]);
+  // The no-show freed one of the original two reservations.
+  assert.equal((await directInsert()).rowCount, 1);
+  await assert.rejects(directInsert(), /slot is full/);
+  await query('public_cancel_appointment($1,$2)', [legacy.appointment_id, legacy.confirmation_code]);
+  await assert.rejects(check(legacy), /cancelled/);
+  console.log('PASS failed audit rolled back the transition and cancellation prevented stale check-in');
+  console.log('PASS configured hourly limit, last-seat race, private receipts, anonymous RLS and legacy booking signature');
+});

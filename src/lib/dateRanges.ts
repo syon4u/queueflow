@@ -123,6 +123,7 @@ export function todayMetricsOrFilter(now: Date = new Date()): string {
   return [
     `and(scheduled_time.gte."${start}",scheduled_time.lt."${end}")`,
     `and(status.in.(checked_in,in_progress),check_in_time.gte."${since}")`,
+    `and(status.in.(checked_in,in_progress),check_in_time.is.null,created_at.gte."${since}")`,
     `and(status.eq.completed,end_time.gte."${start}",end_time.lt."${end}")`,
     `and(status.eq.no_show,updated_at.gte."${start}",updated_at.lt."${end}")`,
   ].join(',');

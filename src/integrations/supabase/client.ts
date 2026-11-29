@@ -8,4 +8,11 @@ const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const configuredUrl = import.meta.env.VITE_SUPABASE_URL;
+const configuredKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY;
+if (configuredUrl && !configuredKey) throw new Error('Set the public key for the configured Supabase URL.');
+
+export const supabase = createClient<Database>(
+  configuredUrl || SUPABASE_URL,
+  configuredUrl ? configuredKey : SUPABASE_PUBLISHABLE_KEY
+);

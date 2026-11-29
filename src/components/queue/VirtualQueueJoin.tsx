@@ -11,7 +11,8 @@ import { MapPin, Clock, Users, Smartphone, QrCode } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
-import { createPublicAppointment, getQueueSnapshot } from '@/lib/publicQueue';
+import { useBookingRequest } from '@/hooks/useBookingRequest';
+import { getQueueSnapshot } from '@/lib/publicQueue';
 import type { TicketData } from './VirtualQueueTicket';
 
 interface VirtualQueueJoinProps {
@@ -25,6 +26,7 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
   const [customerPhone, setCustomerPhone] = useState('');
   const [isJoining, setIsJoining] = useState(false);
   const { toast } = useToast();
+  const bookingRequest = useBookingRequest('virtual');
   const { t } = useTranslation();
 
   // Fetch locations
@@ -66,7 +68,7 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
     queryKey: ['queue-snapshot', selectedLocation],
     queryFn: async () => {
       const snapshot = await getQueueSnapshot(selectedLocation);
-      return { waiting: snapshot.waiting, estimatedWait: snapshot.estimated_wait_minutes };
+      return { waiting: snapshot.waiting + snapshot.in_progress, estimatedWait: snapshot.estimated_wait_minutes };
     },
     enabled: !!selectedLocation,
     refetchInterval: 30000
@@ -91,7 +93,7 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
       }
 
       // Remote join: a scheduled appointment the customer checks in on arrival.
-      const appointment = await createPublicAppointment({
+      const appointment = await bookingRequest.submit({
         firstName,
         lastName,
         phone: customerPhone,
@@ -121,7 +123,7 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
         qrCode: qrData,
         ticketId: appointment.confirmation_code,
         position: (queueStats?.waiting || 0) + 1,
-        estimatedWait: queueStats?.estimatedWait || 15
+        estimatedWait: queueStats?.estimatedWait ?? 0
       };
 
       onJoinSuccess(ticketData);

@@ -10,7 +10,7 @@ export default defineConfig({
     environment: 'happy-dom',
     setupFiles: ['./src/setupTests.ts', './src/test/setup.ts'],
     include: ['**/*.test.{ts,tsx}'],
-    exclude: ['node_modules', 'dist', '.idea', '.git', '.cache'],
+    exclude: ['**/node_modules/**', 'dist', '.idea', '.git', '.cache'],
     typecheck: {
       include: ['src/**/*.{ts,tsx}'],
     },

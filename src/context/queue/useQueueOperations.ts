@@ -1,10 +1,9 @@
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
-import { useStaffActions } from '@/hooks/use-staff-actions';
 import { Customer } from './types';
 
 export const useQueueOperations = (customers: Customer[], currentCustomer: Customer | null) => {
@@ -13,7 +12,6 @@ export const useQueueOperations = (customers: Customer[], currentCustomer: Custo
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { logAction } = useStaffActions();
 
   const addCustomer = (customerData: Omit<Customer, 'id' | 'joinedAt' | 'status'>) => {
     toast({
@@ -23,10 +21,38 @@ export const useQueueOperations = (customers: Customer[], currentCustomer: Custo
     });
   };
 
-  const callNextCustomer = async () => {
+  const transition = useCallback(async (customer: Customer, action: 'call_customer' | 'mark_served' | 'mark_no_show') => {
+    if (!user) return;
+    setIsLoading(true);
+    try {
+      const { data: changed, error } = await supabase.rpc('staff_queue_transition', {
+        p_appointment_id: customer.id,
+        p_action: action,
+      });
+      if (error) throw new Error(error.message);
+      if (changed && action === 'call_customer') {
+        await supabase.from('staff_notification_queue').insert({
+          staff_id: user.id,
+          type: 'customer_called',
+          title: 'Customer Called',
+          message: `${customer.name} is now being served`,
+          data: { customer_id: customer.id, customer_name: customer.name },
+        });
+      }
+      const titles = { call_customer: 'Customer Called', mark_served: 'Customer Served', mark_no_show: 'Marked as No-Show' };
+      toast({ title: titles[action], description: customer.name });
+    } catch (error) {
+      toast({ title: 'Queue action failed', description: error instanceof Error ? error.message : 'Try again.', variant: 'destructive' });
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ['queue-appointments'] });
+      setIsLoading(false);
+    }
+  }, [user, queryClient, toast]);
+
+  const callNextCustomer = useCallback(async () => {
     if (!user) return;
 
-    // Check if staff member already has a customer
+    // A fresh queue read after completion will resolve a pending call.
     if (currentCustomer) {
       // Queue the request instead of blocking
       setPendingCallRequest(true);
@@ -38,310 +64,23 @@ export const useQueueOperations = (customers: Customer[], currentCustomer: Custo
       return;
     }
 
-    // Check staff availability
-    const { data: staffProfile } = await supabase
-      .from('profiles')
-      .select('availability_status')
-      .eq('id', user.id)
-      .single();
+    const next = customers.filter(c => c.status === 'waiting')
+      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())[0];
+    if (next) await transition(next, 'call_customer');
+  }, [user, currentCustomer, customers, toast, transition]);
 
-    if (staffProfile?.availability_status !== 'available') {
-      toast({
-        title: 'Not Available',
-        description: 'You must be marked as available to serve customers.',
-        variant: 'destructive'
-      });
-      return;
+  useEffect(() => {
+    if (pendingCallRequest && !currentCustomer && !isLoading) {
+      setPendingCallRequest(false);
+      void callNextCustomer();
     }
-
-    const waitingCustomers = customers
-      .filter(c => c.status === 'waiting')
-      .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()); // Sort by check-in time
-
-    if (waitingCustomers.length === 0) {
-      toast({
-        title: 'No Customers Waiting',
-        description: 'The queue is currently empty.',
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    const nextCustomer = waitingCustomers[0];
-    let retryCount = 0;
-    const maxRetries = 2;
-
-    const attemptCall = async (): Promise<void> => {
-      try {
-        console.log('Calling next customer:', nextCustomer.id);
-        
-        // Get current appointment data for logging
-        const { data: currentData } = await supabase
-          .from('appointments')
-          .select('*')
-          .eq('id', nextCustomer.id)
-          .single();
-
-        const { error } = await supabase
-          .from('appointments')
-          .update({ 
-            status: 'in_progress',
-            start_time: new Date().toISOString(),
-            assigned_staff_id: user.id
-          })
-          .eq('id', nextCustomer.id)
-          .eq('status', 'checked_in'); // Ensure customer is still checked in
-
-        if (error) {
-          console.error('Error calling next customer:', error);
-          throw error;
-        }
-
-        // Log the action for undo functionality
-        await logAction(
-          'call_customer',
-          'appointment',
-          nextCustomer.id,
-          currentData,
-          { 
-            status: 'in_progress',
-            start_time: new Date().toISOString(),
-            assigned_staff_id: user.id
-          }
-        );
-
-        // Create notification for other staff
-        await supabase
-          .from('staff_notification_queue')
-          .insert({
-            staff_id: user.id,
-            type: 'customer_called',
-            title: 'Customer Called',
-            message: `${nextCustomer.name} is now being served`,
-            data: { customer_id: nextCustomer.id, customer_name: nextCustomer.name }
-          });
-
-      } catch (error) {
-        console.error(`Call attempt ${retryCount + 1} failed:`, error);
-        retryCount++;
-        
-        if (retryCount < maxRetries) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          return attemptCall();
-        }
-        
-        throw error;
-      }
-    };
-
-    try {
-      await attemptCall();
-      
-      queryClient.invalidateQueries({ queryKey: ['queue-appointments'] });
-      
-      console.log('Successfully called next customer');
-      toast({
-        title: 'Customer Called',
-        description: `${nextCustomer.name} is now being served`,
-      });
-    } catch (error) {
-      console.error('Error calling next customer:', error);
-      toast({
-        title: 'Error',
-        description: `Failed to call next customer after ${maxRetries} attempts. Please try again.`,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  }, [pendingCallRequest, currentCustomer, isLoading, callNextCustomer]);
 
   const markAsServed = async () => {
-    if (!currentCustomer || !user) {
-      toast({
-        title: 'No Customer Being Served',
-        description: 'No customer is currently being served.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    let retryCount = 0;
-    const maxRetries = 2;
-
-    const attemptMarkServed = async (): Promise<void> => {
-      try {
-        console.log('Marking customer as served:', currentCustomer.id);
-        
-        // Get current appointment data for logging
-        const { data: currentData } = await supabase
-          .from('appointments')
-          .select('*')
-          .eq('id', currentCustomer.id)
-          .single();
-
-        const { error } = await supabase
-          .from('appointments')
-          .update({ 
-            status: 'completed',
-            end_time: new Date().toISOString()
-          })
-          .eq('id', currentCustomer.id)
-          .eq('assigned_staff_id', user.id)
-          .eq('status', 'in_progress');
-
-        if (error) {
-          console.error('Database error marking customer as served:', error);
-          throw new Error(`Database error: ${error.message}`);
-        }
-
-        // Log the action for undo functionality
-        await logAction(
-          'mark_served',
-          'appointment',
-          currentCustomer.id,
-          currentData,
-          { 
-            status: 'completed',
-            end_time: new Date().toISOString()
-          }
-        );
-
-      } catch (error) {
-        console.error(`Mark served attempt ${retryCount + 1} failed:`, error);
-        retryCount++;
-        
-        if (retryCount < maxRetries) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          return attemptMarkServed();
-        }
-        
-        throw error;
-      }
-    };
-
-    try {
-      await attemptMarkServed();
-      
-      await queryClient.invalidateQueries({ queryKey: ['queue-appointments'] });
-      
-      console.log('Successfully marked customer as served');
-      toast({
-        title: 'Customer Served',
-        description: `${currentCustomer.name} has been marked as served`,
-      });
-
-      // If there was a pending call request, process it now
-      if (pendingCallRequest) {
-        setPendingCallRequest(false);
-        setTimeout(() => callNextCustomer(), 1000); // Small delay to allow UI to update
-      }
-      
-    } catch (error) {
-      console.error('Error marking customer as served:', error);
-      toast({
-        title: 'Error',
-        description: `Failed to mark customer as served after ${maxRetries} attempts: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    if (currentCustomer) await transition(currentCustomer, 'mark_served');
   };
-
   const markAsNoShow = async () => {
-    if (!currentCustomer || !user) {
-      toast({
-        title: 'No Customer Being Served',
-        description: 'No customer is currently being served.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    let retryCount = 0;
-    const maxRetries = 2;
-
-    const attemptMarkNoShow = async (): Promise<void> => {
-      try {
-        console.log('Marking customer as no-show:', currentCustomer.id);
-        
-        // Get current appointment data for logging
-        const { data: currentData } = await supabase
-          .from('appointments')
-          .select('*')
-          .eq('id', currentCustomer.id)
-          .single();
-
-        const { error } = await supabase
-          .from('appointments')
-          .update({ 
-            status: 'no_show',
-            end_time: new Date().toISOString()
-          })
-          .eq('id', currentCustomer.id)
-          .eq('assigned_staff_id', user.id)
-          .in('status', ['checked_in', 'in_progress']);
-
-        if (error) {
-          console.error('Database error marking customer as no-show:', error);
-          throw new Error(`Database error: ${error.message}`);
-        }
-
-        // Log the action for undo functionality
-        await logAction(
-          'mark_no_show',
-          'appointment',
-          currentCustomer.id,
-          currentData,
-          { 
-            status: 'no_show',
-            end_time: new Date().toISOString()
-          }
-        );
-
-      } catch (error) {
-        console.error(`Mark no-show attempt ${retryCount + 1} failed:`, error);
-        retryCount++;
-        
-        if (retryCount < maxRetries) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          return attemptMarkNoShow();
-        }
-        
-        throw error;
-      }
-    };
-
-    try {
-      await attemptMarkNoShow();
-      
-      await queryClient.invalidateQueries({ queryKey: ['queue-appointments'] });
-      
-      console.log('Successfully marked customer as no-show');
-      toast({
-        title: 'Marked as No-Show',
-        description: `${currentCustomer.name} has been marked as no-show`,
-      });
-
-      // If there was a pending call request, process it now
-      if (pendingCallRequest) {
-        setPendingCallRequest(false);
-        setTimeout(() => callNextCustomer(), 1000);
-      }
-      
-    } catch (error) {
-      console.error('Error marking customer as no-show:', error);
-      toast({
-        title: 'Error',
-        description: `Failed to mark customer as no-show after ${maxRetries} attempts: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
-    }
+    if (currentCustomer) await transition(currentCustomer, 'mark_no_show');
   };
 
   const removeCustomer = (id: string) => {

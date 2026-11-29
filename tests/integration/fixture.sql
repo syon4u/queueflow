@@ -1,0 +1,66 @@
+-- The repository's migration history begins after these base tables existed.
+-- Reconstruct only the columns and foreign keys used by the queue portals.
+CREATE ROLE anon;
+CREATE ROLE authenticated;
+CREATE ROLE authenticator LOGIN NOINHERIT;
+GRANT anon, authenticated TO authenticator;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+  SELECT (nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub')::uuid
+$$;
+GRANT USAGE ON SCHEMA auth TO authenticated;
+CREATE TYPE appointment_status AS ENUM ('scheduled','checked_in','in_progress','completed','cancelled','no_show');
+CREATE TABLE locations (
+  id uuid PRIMARY KEY, name text, address text, queue_status text,
+  max_capacity integer, capacity_buffer integer, current_capacity integer DEFAULT 0
+);
+CREATE TABLE services (
+  id uuid PRIMARY KEY, name text, location_id uuid REFERENCES locations, duration integer,
+  description text, is_active boolean DEFAULT true, max_appointments_per_slot integer
+);
+CREATE TABLE customers (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), first_name text, last_name text, phone text, email text,
+  confirmation_number text DEFAULT ('CUST-' || upper(left(gen_random_uuid()::text,8))),
+  created_at timestamptz DEFAULT now()
+);
+CREATE TABLE profiles (id uuid PRIMARY KEY, availability_status text, unavailable_reason text, unavailable_since timestamptz);
+CREATE TABLE user_roles (user_id uuid PRIMARY KEY REFERENCES profiles, role text);
+CREATE FUNCTION public.get_current_user_role() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT coalesce((SELECT role FROM public.user_roles WHERE user_id = auth.uid()), 'customer')
+$$;
+CREATE TABLE appointments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), status appointment_status NOT NULL,
+  location_id uuid REFERENCES locations, service_id uuid REFERENCES services, customer_id uuid REFERENCES customers,
+  assigned_staff_id uuid REFERENCES profiles, staff_id uuid, scheduled_time timestamptz,
+  check_in_time timestamptz, start_time timestamptz, end_time timestamptz, reason_for_visit text, notes text,
+  created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
+);
+CREATE TABLE capacity_settings (
+  location_id uuid REFERENCES locations, service_id uuid REFERENCES services, is_active boolean DEFAULT true,
+  day_of_week integer, hour_of_day integer, max_capacity integer
+);
+CREATE TABLE staff_actions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), staff_id uuid REFERENCES profiles,
+  resource_type text, resource_id uuid, action_type text, old_data jsonb, new_data jsonb,
+  can_undo boolean, undone_at timestamptz, created_at timestamptz DEFAULT now()
+);
+CREATE TABLE staff_notification_queue (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), staff_id uuid, type text, title text,
+  message text, data jsonb, status text, expires_at timestamptz, read_at timestamptz, created_at timestamptz DEFAULT now()
+);
+CREATE TABLE customer_location_services (
+  id uuid, custom_location_name text, custom_location_address text, is_custom_location boolean, created_at timestamptz
+);
+
+ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE services ENABLE ROW LEVEL SECURITY;
+ALTER TABLE staff_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE staff_notification_queue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE capacity_settings ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON services, locations, customer_location_services TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON appointments, customers TO anon, authenticated;
+GRANT UPDATE ON locations TO authenticated;
+GRANT SELECT ON user_roles, profiles TO authenticated;
+GRANT SELECT, INSERT ON staff_notification_queue TO authenticated;

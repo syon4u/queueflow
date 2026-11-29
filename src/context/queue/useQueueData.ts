@@ -6,15 +6,12 @@ import { Customer } from './types';
 import { isInServiceNow, isNoShowToday, isServedToday, isWaitingNow, todayMetricsOrFilter } from '@/lib/dateRanges';
 
 // Helper function to map appointment status to customer status
-const mapAppointmentStatusToCustomerStatus = (appointmentStatus: string, assignedStaffId: string | null, currentUserId: string | null): Customer['status'] => {
-  console.log('QueueContext - Mapping appointment status:', appointmentStatus, 'assigned to:', assignedStaffId, 'current user:', currentUserId);
-  
+const mapAppointmentStatusToCustomerStatus = (appointmentStatus: string): Customer['status'] => {
   switch (appointmentStatus) {
     case 'checked_in':
       return 'waiting';
     case 'in_progress':
-      // Only show as "serving" for the assigned staff member
-      return assignedStaffId === currentUserId ? 'serving' : 'waiting';
+      return 'serving';
     case 'completed':
       return 'served';
     case 'no_show':
@@ -40,6 +37,7 @@ export const useQueueData = () => {
           id,
           status,
           scheduled_time,
+          location_id,
           check_in_time,
           start_time,
           end_time,
@@ -48,11 +46,11 @@ export const useQueueData = () => {
           notes,
           assigned_staff_id,
           customers!appointments_customer_id_fkey(first_name, last_name, phone, email),
-          services!appointments_service_id_fkey(name)
+          services!appointments_service_id_fkey(name, duration)
         `)
         .or(todayMetricsOrFilter(now))
         .order('check_in_time', { ascending: true, nullsFirst: false })
-        .order('scheduled_time', { ascending: true });
+        .order('id', { ascending: true });
 
       if (error) {
         console.error('Error fetching appointments:', error);
@@ -82,9 +80,11 @@ export const useQueueData = () => {
         phone: appointment.customers?.phone,
         email: appointment.customers?.email,
         service: appointment.services?.name || 'Unknown Service',
+        serviceDuration: appointment.services?.duration ?? 15,
+        locationId: appointment.location_id,
         priority: 'normal' as const,
-        status: mapAppointmentStatusToCustomerStatus(appointment.status, appointment.assigned_staff_id, user?.id || null),
-        joinedAt: appointment.check_in_time ? new Date(appointment.check_in_time) : new Date(appointment.scheduled_time),
+        status: mapAppointmentStatusToCustomerStatus(appointment.status),
+        joinedAt: appointment.check_in_time ? new Date(appointment.check_in_time) : new Date(appointment.created_at),
         calledAt: appointment.start_time ? new Date(appointment.start_time) : undefined,
         notes: appointment.notes,
         assignedStaffId: appointment.assigned_staff_id
