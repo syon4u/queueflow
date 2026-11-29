@@ -98,5 +98,7 @@
     "handoverPlaceholder": "Anything the covering colleague should know...",
     "startBreak": "Start Break",
     "takeBreak": "Take a Break"
-  }
+  },
+  "arrivals_one": "One customer joined the queue",
+  "arrivals_other": "{{count}} customers joined the queue"
 }

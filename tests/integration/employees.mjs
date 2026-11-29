@@ -16,6 +16,16 @@ export async function checkEmployees({page, origin, pool, ids}) {
     VALUES ($1,'Own fixture alert','Routine check','fixture',now()+interval '1 hour'),
            ($2,'Other fixture alert','Routine check','fixture',now()+interval '1 hour')`,[ids.staff,ids.other]);
   const staff = await page('/staff',ids.staff,'UTC',{width:320,height:740});
+  // Headless engines differ in their default notification permission. Exercise the
+  // visible opt-in control without raising a system prompt or sending a message.
+  await staff.addInitScript(() => {
+    window.deviceAlertRequests = 0;
+    Object.defineProperty(window, 'Notification', { configurable: true, value: class {
+      static permission = 'default';
+      static async requestPermission() { window.deviceAlertRequests++; return 'denied'; }
+    } });
+  });
+  await staff.reload();
   const pause = staff.getByRole('button',{name:'Take Break',exact:true});
   await pause.waitFor();
   await reflow(staff,'staff');
@@ -53,13 +63,25 @@ export async function checkEmployees({page, origin, pool, ids}) {
   await staff.unroute(path,feed);
   await staff.getByRole('button',{name:'Retry',exact:true}).press('Enter');
   await staff.getByRole('row').filter({hasText:'Alex Sample'}).waitFor();
-  await staff.getByRole('button',{name:/Notifications/}).press('Enter');
+  const bell = staff.getByRole('button',{name:/Notifications/});
+  await bell.press('Enter');
   const inbox = staff.getByRole('dialog',{name:'Notifications'});
   await inbox.getByText('Own fixture alert').waitFor();
   assert.equal(await inbox.getByText('Other fixture alert').count(),0);
+  const title = inbox.getByRole('heading',{name:'Notifications'});
+  await staff.waitForFunction(() => document.activeElement === document.querySelector('[role="dialog"] h2'));
+  assert.ok(await title.isVisible());
+  assert.equal(await staff.evaluate(() => window.deviceAlertRequests),0);
   await inbox.getByRole('button',{name:'Close'}).focus();
   await staff.keyboard.press('Escape');
   await inbox.waitFor({state:'hidden'});
+  await staff.waitForFunction(() => document.activeElement?.getAttribute('aria-haspopup') === 'dialog' &&
+    document.activeElement?.textContent.includes('Notifications'));
+  await bell.press('Enter');
+  await inbox.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  await inbox.waitFor({state:'hidden'});
+  assert.equal(await staff.evaluate(() => window.deviceAlertRequests),0);
+  console.log('PASS notification inbox keyboard dismissal, trigger focus return and explicit-only device permission');
   await pause.press('Enter');
   const start = staff.getByRole('dialog').getByRole('button',{name:/Start .* min break/});
   await scan(staff,'staff break dialog');

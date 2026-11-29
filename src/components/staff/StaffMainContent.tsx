@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -27,6 +27,8 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
   onStatusChange
 }) => {
   const { t } = useTranslation();
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const inboxTitle = useRef<HTMLHeadingElement>(null);
   const { notifications, unreadCount, isLoading: loadingAlerts, isError: failedAlerts, refetch, requestNotificationPermission } = useStaffNotifications();
 
   const renderSectionContent = () => {
@@ -94,7 +96,7 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
               {t('common.refresh')}
             </Button>
             
-            <Dialog>
+            <Dialog open={inboxOpen} onOpenChange={setInboxOpen}>
               <DialogTrigger asChild>
                 <Button variant="ghost" size="sm" className="relative gap-2">
                   <Bell className="h-4 w-4" />
@@ -102,8 +104,23 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
                   {t('staff.notifications')}
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[85vh] overflow-auto">
-                <DialogHeader><DialogTitle>{t('staff.notifications')}</DialogTitle></DialogHeader>
+              <DialogContent
+                className="max-h-[85vh] overflow-auto"
+                aria-describedby={undefined}
+                onOpenAutoFocus={event => {
+                  event.preventDefault();
+                  inboxTitle.current?.focus();
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    setInboxOpen(false);
+                  }
+                }}
+              >
+                <DialogHeader>
+                  <DialogTitle ref={inboxTitle} tabIndex={-1}>{t('staff.notifications')}</DialogTitle>
+                </DialogHeader>
                 {failedAlerts ? <div role="alert">
                   <p>{t('staff.alertsUnavailable')}</p>
                   <Button onClick={() => refetch()}>{t('public.booking.retry')}</Button>

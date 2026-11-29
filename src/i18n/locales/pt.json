@@ -168,7 +168,9 @@
       "estimatedEnd": "Horário estimado de término",
       "confirm": "Habilitar Período de Bloqueio"
     },
-    "role": "Membro da Equipe"
+    "role": "Membro da Equipe",
+    "arrivals_one": "Uma pessoa entrou na fila",
+    "arrivals_other": "{{count}} pessoas entraram na fila"
   },
   "admin": {
     "accounts": {

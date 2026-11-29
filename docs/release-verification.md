@@ -44,7 +44,7 @@ npm --prefix tests/integration run test:browser -- --load --polling
 
 The Auth process binds to loopback with its own JWT key and an explicit environment. A database email hook stores synthetic link hashes in the disposable database. Both public signup and admin provisioning use the real Auth server, SDK and signup trigger. Checks cover confirmation before sign-in, duplicate provisioning, customer-only activation, expired and already-used links, and old and new credentials after recovery. Provisioning itself generates no link. The real Auth browser suite also navigates sign-in, recovery and return in Spanish, Haitian Creole and Portuguese.
 
-Employee tests use 320px staff, 390px admin and 1024px tablet viewports. They exercise keyboard navigation, scrolling, queue operations, retry after a failed staff read or break update, and the disabled admin provisioning state. Chromium and Firefox run the same checks and automated WCAG 2.1 A/AA scans. The staff activity and search views read the same authorized queue as the dashboard. Queue activity uses the same atomic call and serve operations.
+Employee tests use 320px staff, 390px admin and 1024px tablet viewports. They exercise keyboard navigation, scrolling, queue operations, retry after a failed staff read or break update, and the disabled admin provisioning state. Chromium and Firefox run the same checks and automated WCAG 2.1 A/AA scans. The staff activity and search views read the same authorized queue as the dashboard. Queue activity uses the same atomic call and serve operations. The staff inbox focuses its heading on entry, restores focus to the bell on dismissal and requests device permission only through its dedicated button. Staff arrival notices count changes in the authorized queue read. The connected browser suite also inspects channel joins across the portal journey and rejects subscriptions to raw appointment records.
 
 ## Staff appointments
 
@@ -58,28 +58,28 @@ The local load case creates 63 tickets across two offices. After four ordered ar
 
 | Update | Connected samples, ms | Polling samples, ms |
 | --- | --- | --- |
-| Join to staff | 206, 53, 217 | 29,293, 21,539, 20,548 |
-| Join to signage | 190, 201, 204 | 8,856, 10,344, 8,370 |
-| Serve to staff | 393, 288, 185 | 261, 245, 166 |
-| Serve to signage | 405, 337, 270 | 9,006, 8,421, 7,927 |
-| Serve to customer status | 403, 330, 265 | 937, 9,926, 9,433 |
+| Join to staff | 207, 207, 194 | 29,310, 21,072, 20,615 |
+| Join to signage | 194, 193, 185 | 8,898, 9,859, 8,910 |
+| Serve to staff | 271, 193, 187 | 282, 167, 182 |
+| Serve to signage | 369, 281, 281 | 9,646, 8,951, 7,928 |
+| Serve to customer status | 365, 279, 376 | 468, 9,954, 8,917 |
 
-The connected burst took 365 ms with 6 staff appointment reads by convergence. The polling burst took 326 ms with 2 reads. Revision refreshes are batched for 100 ms, with a trailing read when another commit arrives during an outstanding refresh. The connected gate retains the two-second limit. Three observations per action characterize this fixture only. A separate connected probe edits a shared service from 12 to 19 minutes. The third ticket’s wait changed from 24 to 38 minutes in 184 ms on remote status and 186 ms on signage. PostgreSQL tests cover affected and idle offices and a no-op edit.
+The connected burst took 326 ms with 6 staff appointment reads by convergence. The polling burst took 226 ms with 2 reads. Revision refreshes are batched for 100 ms, with a trailing read when another commit arrives during an outstanding refresh. The connected gate retains the two-second limit. Three observations per action characterize this fixture only. A separate connected probe edits a shared service from 12 to 19 minutes. The third ticket’s wait changed from 24 to 38 minutes in 193 ms on remote status and 193 ms on signage. PostgreSQL tests cover affected and idle offices and a no-op edit.
 
 ## Local acceptance record, November 29, 2026
 
-These elapsed times are from the synthetic user action to the rendered update in separate Chromium contexts. The connected case uses the local revision-to-WebSocket adapter. The fallback case blocks the socket.
+These elapsed times are from the synthetic user action to the rendered update in separate Chromium 159.0.8154.6 contexts. The connected case uses the local revision-to-WebSocket adapter. The fallback case blocks the socket.
 
 | Observed update | Connected | Polling fallback |
 | --- | ---: | ---: |
-| Kiosk walk-in appeared for staff | 298 ms | 25,926 ms |
-| Kiosk walk-in appeared on signage | 340 ms | 3,724 ms |
-| Served customer saw completion | 538 ms | 2,019 ms |
-| Next customer saw position 1 | 538 ms | 9,102 ms |
-| Signage removed the served ticket | 524 ms | 6,109 ms |
-| Kiosk ticket moved to position 1 | 533 ms | 3,042 ms |
-| Mobile displayed the new wait | 533 ms | 29,811 ms |
-| Staff removed the served row | 435 ms | 303 ms |
+| Kiosk walk-in appeared for staff | 294 ms | 25,634 ms |
+| Kiosk walk-in appeared on signage | 302 ms | 4,035 ms |
+| Served customer saw completion | 519 ms | 2,546 ms |
+| Next customer saw position 1 | 524 ms | 9,579 ms |
+| Signage removed the served ticket | 522 ms | 7,085 ms |
+| Kiosk ticket moved to position 1 | 508 ms | 3,552 ms |
+| Mobile displayed the new wait | 513 ms | 30,198 ms |
+| Staff removed the served row | 420 ms | 331 ms |
 
 The next customer's estimated wait fell from 37 to zero minutes. Their own service was configured for eight minutes. These are individual local observations. Repeat across two locations with the real Realtime service and record the distribution.
 

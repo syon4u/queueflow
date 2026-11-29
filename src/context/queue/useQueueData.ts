@@ -31,7 +31,7 @@ export const useQueueData = () => {
   const { user, role } = useAuth();
   
   const enabled = !!user && ['staff', 'power_user', 'admin'].includes(role || '');
-  const { data: appointmentsData = [], isError, refetch } = useQuery({
+  const { data: appointmentsData, isError, refetch } = useQuery({
     queryKey: ['queue-appointments', user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.rpc('employee_daily_queue', {
@@ -61,5 +61,5 @@ export const useQueueData = () => {
   });
 
   useQueueRefresh(enabled, undefined, refetch);
-  return { customers: appointmentsData || [], queueReadFailed: isError, refreshQueue: refetch };
+  return { customers: appointmentsData ?? [], queueReady: !!appointmentsData && !isError, queueReadFailed: isError, refreshQueue: refetch };
 };

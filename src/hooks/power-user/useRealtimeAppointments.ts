@@ -1,37 +1,24 @@
 
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 import { supabase } from '@/integrations/supabase/client';
 
 export const useRealtimeAppointments = () => {
   const queryClient = useQueryClient();
 
+  useQueueRefresh(true, undefined, () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['power-user-stats'] }),
+    queryClient.invalidateQueries({ queryKey: ['reports-analytics'] }),
+    queryClient.invalidateQueries({ queryKey: ['appointments'] }),
+  ]));
+
   useEffect(() => {
-    const channel = supabase
-      .channel('appointments-realtime')
+    const channel = supabase.channel('power-user-administration')
       .on(
         'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'appointments'
-        },
-        (payload) => {
-          
-          // Invalidate relevant queries to refresh data
-          queryClient.invalidateQueries({ queryKey: ['power-user-stats'] });
-          queryClient.invalidateQueries({ queryKey: ['reports-analytics'] });
-          queryClient.invalidateQueries({ queryKey: ['appointments'] });
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'customer_communications'
-        },
-        (payload) => {
+        { event: '*', schema: 'public', table: 'customer_communications' },
+        () => {
           queryClient.invalidateQueries({ queryKey: ['sms-stats'] });
         }
       )
@@ -42,7 +29,7 @@ export const useRealtimeAppointments = () => {
           schema: 'public',
           table: 'profiles'
         },
-        (payload) => {
+        () => {
           queryClient.invalidateQueries({ queryKey: ['power-user-administration'] });
         }
       )

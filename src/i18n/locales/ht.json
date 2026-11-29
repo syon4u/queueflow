@@ -168,7 +168,9 @@
       "estimatedEnd": "Lè fen estime",
       "confirm": "Aktive Peryòd Blakawout"
     },
-    "role": "Manm Pèsonèl"
+    "role": "Manm Pèsonèl",
+    "arrivals_one": "Yon moun antre nan liy lan",
+    "arrivals_other": "{{count}} moun antre nan liy lan"
   },
   "admin": {
     "accounts": {

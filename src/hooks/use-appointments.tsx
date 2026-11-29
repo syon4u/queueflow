@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 import { useToast } from '@/hooks/use-toast';
 
 export type AppointmentStatus = 'scheduled' | 'checked_in' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
@@ -157,28 +158,11 @@ export function useAppointments(serviceId?: string) {
     fetchAppointments();
   };
 
-  // Set up realtime subscription
+  useQueueRefresh(true, undefined, fetchAppointments);
   useEffect(() => {
-    fetchAppointments();
-
-    const channel = supabase
-      .channel('appointments-changes')
-      .on('postgres_changes', 
-        {
-          event: '*', 
-          schema: 'public',
-          table: 'appointments'
-        }, 
-        (payload) => {
-          console.log('Appointment change detected:', payload);
-          fetchAppointments(); // Refetch data when changes occur
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    void fetchAppointments();
+    const timer = setInterval(fetchAppointments, 30000);
+    return () => clearInterval(timer);
   }, [serviceId]);
 
   return { 

@@ -168,7 +168,9 @@
       "estimatedEnd": "Hora estimada de finalización",
       "confirm": "Habilitar Período de Bloqueo"
     },
-    "role": "Miembro del Personal"
+    "role": "Miembro del Personal",
+    "arrivals_one": "Una persona se unió a la fila",
+    "arrivals_other": "{{count}} personas se unieron a la fila"
   },
   "admin": {
     "accounts": {

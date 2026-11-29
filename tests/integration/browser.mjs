@@ -207,6 +207,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       // Keep the shared receipt open while waiting through a full polling cycle.
       ...(!connected ? [delay(12000).then(() => kiosk.getByRole('button',{name:'More time'}).press('Enter'))] : []),
     ]);
+    if (connected) await staff.getByRole('status').getByText(/joined the queue/).waitFor();
     const statusB = await page('/status');
     await statusB.locator('#confirmation').fill(walk.confirmation_code);
     await statusB.getByRole('button', { name: 'Find My Status' }).click();
@@ -486,6 +487,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       }
       await checkCatalog({page, origin, pool, ids, fillBooking});
     }
+    assert.deepEqual(sockets.appointmentSubscriptions, [], 'Portals subscribe to revisions without appointment payloads');
     assert.deepEqual(issues, [], 'Automated WCAG checks');
   } finally {
     await browser?.close();

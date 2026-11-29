@@ -26,6 +26,7 @@ export interface QueueStats {
 
 export interface QueueContextType {
   customers: Customer[];
+  queueReady: boolean;
   queueReadFailed: boolean;
   refreshQueue: () => void;
   currentCustomer: Customer | null;

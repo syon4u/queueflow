@@ -7,6 +7,7 @@ export async function queueSockets(pool, origin, connected) {
   const clients = new Map();
   const blocked = new Set();
   let deliveries = 0;
+  const appointmentSubscriptions = new Set();
   await db.query(`CREATE FUNCTION notify_test_revision() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN PERFORM pg_notify('test_revision', row_to_json(NEW)::text); RETURN NULL; END $$;
     CREATE TRIGGER fixture_notify AFTER INSERT OR UPDATE ON queue_revisions
@@ -40,6 +41,7 @@ export async function queueSockets(pool, origin, connected) {
           const { ref, topic, event, payload } = JSON.parse(String(raw));
           let response = {};
           if (event === 'phx_join') {
+            if (payload.config.postgres_changes.some(b => b.table === 'appointments')) appointmentSubscriptions.add(topic);
             const bindings = payload.config.postgres_changes.filter(b => b.schema === 'public' && b.table === 'queue_revisions')
               .map((b, i) => ({ ...b, id:i + 1 }));
             channels.set(topic, bindings);
@@ -64,6 +66,7 @@ export async function queueSockets(pool, origin, connected) {
         [...client.channels.values()].some(bindings => bindings.length > 0));
     },
     get deliveries() { return deliveries; },
+    get appointmentSubscriptions() { return [...appointmentSubscriptions]; },
     async close() { clients.clear(); await db.query('UNLISTEN *'); db.release(); },
   };
 }
