@@ -16,7 +16,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   requiredRole,
   redirectTo = '/auth'
 }) => {
-  const { user, role, loading } = useAuth();
+  const { user, role, roles, loading } = useAuth();
   const location = useLocation();
 
   console.log('ProtectedRoute: Checking access', {
@@ -29,7 +29,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   // Show loading while auth state is being determined. A signed-in user whose
   // role hasn't been fetched yet is still "loading", not "unauthorized".
-  if (loading || (user && role === null)) {
+  if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -52,23 +52,17 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   }
 
   // Check if user has required role
-  const hasRequiredRole = () => {
-    if (!role) return false;
-    
-    if (Array.isArray(requiredRole)) {
-      return requiredRole.includes(role);
-    }
-    
-    return role === requiredRole;
-  };
+  const required = Array.isArray(requiredRole) ? requiredRole : [requiredRole];
+  const allowed = (roles ?? (role ? [role] : [])).some(assigned => required.includes(assigned));
 
   // Admin has access to everything
   const isAdmin = role === 'admin';
   
-  if (!hasRequiredRole() && !isAdmin) {
+  if (!allowed && !isAdmin) {
     console.log('ProtectedRoute: Insufficient permissions, redirecting');
     // Redirect to appropriate page based on user's role
     const roleRedirects: Record<UserRoleType, string> = {
+      manager: '/performance-report',
       admin: '/admin',
       power_user: '/power-user',
       staff: '/staff',

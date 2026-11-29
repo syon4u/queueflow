@@ -5,21 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { MessageSquare, Phone, Clock, X } from 'lucide-react';
-import { useSMSCommands, type SMSCommandResponse } from '@/hooks/use-sms-commands';
+import { previewSMSCommand } from '@/lib/smsPreview';
+import { smsWebhookUrl } from '@/integrations/supabase/client';
 
 export const SMSCommandsTab: React.FC = () => {
-  const [testPhone, setTestPhone] = useState('');
   const [testMessage, setTestMessage] = useState('');
-  const [testResult, setTestResult] = useState<SMSCommandResponse | null>(null);
-  const { processSMSCommand, isProcessing } = useSMSCommands();
-
-  const handleTestCommand = async () => {
-    if (!testPhone || !testMessage) return;
-    
-    const result = await processSMSCommand(testPhone, testMessage);
-    setTestResult(result);
-  };
-
+  const [testResult, setTestResult] = useState<ReturnType<typeof previewSMSCommand> | null>(null);
   const supportedCommands = [
     {
       command: 'R',
@@ -46,9 +37,7 @@ export const SMSCommandsTab: React.FC = () => {
           Preview how customer text-message commands will be answered.
         </p>
         <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>Not yet live.</strong> No SMS number is connected to this deployment, so customers cannot
-          text these commands yet. The simulator below runs the same command parser against your live
-          appointment data.
+          This preview uses a sample appointment. Commands run locally in your browser.
         </div>
       </div>
 
@@ -90,16 +79,6 @@ export const SMSCommandsTab: React.FC = () => {
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="sms-test-phone" className="block text-sm font-medium mb-2">Phone Number</label>
-              <Input
-                id="sms-test-phone"
-                value={testPhone}
-                onChange={(e) => setTestPhone(e.target.value)}
-                placeholder="Enter phone number..."
-                className="w-full"
-              />
-            </div>
-            <div>
               <label htmlFor="sms-test-message" className="block text-sm font-medium mb-2">SMS Message</label>
               <div className="flex gap-2">
                 <Input
@@ -110,8 +89,8 @@ export const SMSCommandsTab: React.FC = () => {
                   className="flex-1"
                 />
                 <Button 
-                  onClick={handleTestCommand}
-                  disabled={isProcessing || !testPhone || !testMessage}
+                  onClick={() => setTestResult(previewSMSCommand(testMessage))}
+                  disabled={!testMessage.trim()}
                 >
                   Test
                 </Button>
@@ -138,11 +117,7 @@ export const SMSCommandsTab: React.FC = () => {
                 <div>
                   <strong>Response:</strong> {testResult.response}
                 </div>
-                {testResult.appointment && (
-                  <div className="text-sm text-gray-600">
-                    <strong>Appointment ID:</strong> {testResult.appointment.id}
-                  </div>
-                )}
+
               </div>
             </div>
           )}
@@ -162,14 +137,14 @@ export const SMSCommandsTab: React.FC = () => {
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <strong>Webhook URL:</strong>
               <code className="block mt-1 text-xs bg-white p-2 rounded border">
-                https://diadwozorwkzhexhjfgb.supabase.co/functions/v1/sms-webhook
+                {smsWebhookUrl}
               </code>
             </div>
             <p className="text-gray-600">
               Configure this URL in your Twilio webhook settings to enable two-way SMS functionality.
             </p>
             <p className="text-gray-600">
-              Commands are case-insensitive and will work for customers with existing appointments.
+              Commands are case-insensitive.
             </p>
           </div>
         </CardContent>

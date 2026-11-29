@@ -7,38 +7,36 @@ import { Badge } from '@/components/ui/badge';
 import { Clock, Users, MapPin, Phone, CheckCircle } from 'lucide-react';
 import { VirtualQueueJoin } from '@/components/queue/VirtualQueueJoin';
 import { VirtualQueueTicket, type TicketData } from '@/components/queue/VirtualQueueTicket';
-import QueuePositionTracker from '@/components/customer/QueuePositionTracker';
-import { checkInPublicAppointment } from '@/lib/publicQueue';
+import { useQuery } from '@tanstack/react-query';
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
+import { checkInPublicAppointment, findPublicAppointment, cancelPublicAppointment } from '@/lib/publicQueue';
 import { toast } from '@/components/ui/use-toast';
 
 const VirtualQueuePage = () => {
   const { t } = useTranslation();
-  const [hasJoinedQueue, setHasJoinedQueue] = useState(false);
-  const [queuePosition, setQueuePosition] = useState(0);
-  const [estimatedWait, setEstimatedWait] = useState(0);
   const [ticketData, setTicketData] = useState<TicketData | null>(null);
-
-  const handleJoinQueue = (ticketInfo: TicketData) => {
-    setHasJoinedQueue(true);
-    setQueuePosition(ticketInfo?.position ?? 0);
-    setEstimatedWait(ticketInfo?.estimatedWait ?? 0);
-    setTicketData(ticketInfo);
-  };
-
-  const handleLeaveQueue = () => {
-    setHasJoinedQueue(false);
-    setQueuePosition(0);
-    setEstimatedWait(0);
-    setTicketData(null);
+  const { data: current, refetch } = useQuery({
+    queryKey: ['virtual-ticket', ticketData?.id],
+    queryFn: () => findPublicAppointment({ appointmentId: ticketData!.id }),
+    enabled: !!ticketData,
+    refetchInterval: 10000,
+  });
+  useQueueRefresh(!!current?.location_id, current?.location_id ?? undefined, refetch);
+  const handleLeaveQueue = async () => {
+    if (!ticketData) return;
+    try {
+      await cancelPublicAppointment(ticketData.id, ticketData.confirmationCode);
+      await refetch();
+    } catch (error) {
+      toast({ title: t('common.error'), description: error instanceof Error ? error.message : t('public.errors.cancelFailed'), variant: 'destructive' });
+    }
   };
 
   const handleCheckIn = async () => {
     if (!ticketData?.id) return;
     try {
       const checkedIn = await checkInPublicAppointment(ticketData.id, ticketData.confirmationCode);
-      setTicketData({ ...ticketData, status: checkedIn.status, position: checkedIn.position ?? ticketData.position });
-      setQueuePosition(checkedIn.position ?? 0);
-      setEstimatedWait(checkedIn.estimated_wait_minutes ?? 0);
+      await refetch();
       toast({
         title: t('public.virtualQueue.checkedInTitle'),
         description: checkedIn.position
@@ -63,21 +61,19 @@ const VirtualQueuePage = () => {
           <p className="text-gray-600">{t('public.virtualQueue.subtitle')}</p>
         </div>
 
-        {!hasJoinedQueue ? (
-          <VirtualQueueJoin onJoinSuccess={handleJoinQueue} />
+        {!ticketData ? (
+          <VirtualQueueJoin onJoinSuccess={setTicketData} />
         ) : (
           <div className="space-y-6">
             {ticketData && (
               <VirtualQueueTicket 
-                ticketData={ticketData}
+                ticketData={current ? { ...ticketData, status: current.status, position: current.position ?? 0, estimatedWait: current.estimated_wait_minutes } : ticketData}
                 onCheckIn={handleCheckIn}
               />
             )}
-            <QueuePositionTracker 
-              currentPosition={queuePosition}
-              estimatedWaitTime={estimatedWait}
-              onLeaveQueue={handleLeaveQueue}
-            />
+            {current?.status === 'checked_in' && (
+              <Button variant="outline" onClick={handleLeaveQueue}>{t('public.virtualQueue.tracker.leave')}</Button>
+            )}
           </div>
         )}
 

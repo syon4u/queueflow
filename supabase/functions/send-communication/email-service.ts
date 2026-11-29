@@ -4,27 +4,14 @@ import { CommunicationResult } from './types.ts';
 
 export const sendEmail = async (to: string, subject: string, message: string): Promise<CommunicationResult> => {
   try {
-    const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
-    
-    const emailResponse = await resend.emails.send({
-      from: 'Queue Management <onboarding@resend.dev>',
-      to: [to],
-      subject: subject || 'Message from Queue Management System',
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: #333;">Message from Queue Management System</h2>
-          <div style="background-color: #f5f5f5; padding: 20px; border-radius: 8px; margin: 20px 0;">
-            <p style="margin: 0; white-space: pre-wrap;">${message}</p>
-          </div>
-          <p style="color: #666; font-size: 14px;">
-            This message was sent to you regarding your queue or appointment.
-          </p>
-        </div>
-      `,
+    const key = Deno.env.get('RESEND_API_KEY');
+    const from = Deno.env.get('QUEUEFLOW_EMAIL_FROM');
+    if (!key || !from) return { success: false, method: 'email', error: 'Email delivery is not configured' };
+    const { data, error } = await new Resend(key).emails.send({
+      from, to: [to], subject: subject || 'Appointment update', text: message,
     });
-
-    console.log(`Email sent successfully to ${to}:`, emailResponse);
-    return { success: true, method: 'email', id: emailResponse.data?.id };
+    if (error || !data?.id) return { success: false, method: 'email', error: 'Email provider declined delivery' };
+    return { success: true, method: 'email', id: data.id };
   } catch (error) {
     console.error('Error sending email:', error);
     return { success: false, method: 'email', error: error.message };

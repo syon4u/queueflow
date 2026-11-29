@@ -169,3 +169,10 @@ editor) when deploying to a fresh project.
 Proprietary. All rights reserved. This codebase and associated documentation
 are prepared for sale/transfer; no license is granted for use, copying, or
 distribution except as agreed in writing with the owner.
+
+
+### Environment and release checks
+
+Copy the loopback settings from `.env.example` and supply a local public key for development. A hosted build requires an explicit `VITE_QUEUEFLOW_TARGET` of `staging` or `production`, a matching `VITE_SUPABASE_PROJECT_ID`, the project HTTPS URL and its publishable or legacy anon key. Use `vite build --mode staging` for staging. A missing target or a mismatch fails the build. Use the admin SMS command preview for offline checks.
+
+See [release verification](docs/release-verification.md) for the local browser journey and the hosted acceptance gates.

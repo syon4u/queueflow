@@ -84,12 +84,12 @@ export const VirtualQueueTicket: React.FC<VirtualQueueTicketProps> = ({
             variant={isCheckedIn ? 'default' : 'outline'}
             className={isCheckedIn ? 'bg-green-600 text-white' : 'bg-orange-100 text-orange-700'}
           >
-            {isCheckedIn ? t('public.virtualQueue.ticket.checkedIn') : t('public.virtualQueue.ticket.virtualQueue')}
+            {t('public.statusLabels.' + ticketData.status)}
           </Badge>
         </div>
 
         {/* Position & Wait Time */}
-        <div className="grid grid-cols-2 gap-4">
+        {isCheckedIn && <div aria-live="polite" className="grid grid-cols-2 gap-4">
           <Card className="bg-blue-50 border-blue-200">
             <CardContent className="pt-4 text-center">
               <div className="flex items-center justify-center gap-1 text-blue-600 mb-1">
@@ -115,6 +115,8 @@ export const VirtualQueueTicket: React.FC<VirtualQueueTicketProps> = ({
           </Card>
         </div>
 
+        }
+
         {/* Appointment Details */}
         <div className="space-y-3 p-4 bg-gray-50 rounded-lg">
           <div className="flex items-center gap-2">
@@ -131,7 +133,7 @@ export const VirtualQueueTicket: React.FC<VirtualQueueTicketProps> = ({
         </div>
 
         {/* Check-in Button */}
-        {!isCheckedIn && (
+        {ticketData.status === 'scheduled' && (
           <Button 
             onClick={onCheckIn}
             className="w-full bg-green-600 hover:bg-green-700 text-white"

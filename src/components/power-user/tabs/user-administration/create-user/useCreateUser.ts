@@ -14,7 +14,6 @@ export const useCreateUser = () => {
     setIsLoading(true);
 
     try {
-      console.log('Creating new user with data:', formData);
       
       // Generate a UUID for the new profile
       const userId = crypto.randomUUID();
@@ -38,7 +37,6 @@ export const useCreateUser = () => {
         throw profileError;
       }
 
-      console.log('Profile created:', profile);
 
       // Set user role
       const { error: roleError } = await supabase
@@ -53,7 +51,6 @@ export const useCreateUser = () => {
         throw roleError;
       }
 
-      console.log('Role assigned successfully');
 
       // Log the user creation
       await logAction({

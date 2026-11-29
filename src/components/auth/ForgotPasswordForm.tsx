@@ -24,7 +24,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/reset-password`,
+        redirectTo: new URL(import.meta.env.BASE_URL + 'reset-password', window.location.origin).href,
       });
 
       if (error) {

@@ -127,7 +127,7 @@ const LocationServiceSection = ({
             onValueChange={(value) => updateField('serviceId', value)}
             disabled={servicesLoading}
           >
-            <SelectTrigger>
+            <SelectTrigger id="service">
               <SelectValue placeholder={
                 servicesLoading
                   ? t('public.booking.serviceLocation.loadingServices')
@@ -168,7 +168,7 @@ const LocationServiceSection = ({
             onValueChange={(value) => updateField('locationId', value)}
             disabled={locationsLoading || !formData.serviceId}
           >
-            <SelectTrigger>
+            <SelectTrigger id="location">
               <SelectValue placeholder={
                 locationsLoading
                   ? t('public.booking.serviceLocation.loadingLocations')

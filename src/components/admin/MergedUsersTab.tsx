@@ -41,8 +41,6 @@ export const MergedUsersTab: React.FC = () => {
     error,
     searchQuery,
     setSearchQuery,
-    handleRoleChange,
-    addTemporaryData
   } = useUserManagement();
 
   // Create a wrapper function that doesn't expect an event parameter
@@ -74,9 +72,9 @@ export const MergedUsersTab: React.FC = () => {
   };
 
   const userStats = {
-    admin: users.filter(u => u.role === 'admin').length,
-    staff: users.filter(u => u.role === 'staff').length,
-    customer: users.filter(u => u.role === 'customer').length,
+    admin: users.filter(u => u.role.split(', ').includes('admin')).length,
+    staff: users.filter(u => u.role.split(', ').includes('staff')).length,
+    customer: users.filter(u => u.role.split(', ').includes('customer')).length,
     total: users.length
   };
 
@@ -134,8 +132,6 @@ export const MergedUsersTab: React.FC = () => {
                 usersLoading={usersLoading}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
-                handleRoleChange={handleRoleChange}
-                addTemporaryData={addTemporaryData}
                 userStats={userStats}
               />
             </TabsContent>

@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,28 +15,25 @@ const ResetPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [searchParams] = useSearchParams();
+  const [ready, setReady] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
   useEffect(() => {
-    // Check if we have the necessary tokens in the URL
-    const accessToken = searchParams.get('access_token');
-    const refreshToken = searchParams.get('refresh_token');
-    
-    if (!accessToken || !refreshToken) {
-      toast({
-        title: 'Invalid Reset Link',
-        description: 'This password reset link is invalid or has expired.',
-        variant: 'destructive',
-      });
-      navigate('/auth');
-    }
-  }, [searchParams, navigate, toast]);
+    // The Auth client consumes the recovery callback before this lazy route mounts.
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (data.session) setReady(true);
+      else navigate('/auth', { replace: true });
+    }).catch(() => { if (active) navigate('/auth', { replace: true }); });
+    return () => { active = false; };
+  }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
+    if (!ready) return;
     if (password !== confirmPassword) {
       toast({
         title: 'Passwords do not match',
@@ -163,7 +160,7 @@ const ResetPassword = () => {
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={isLoading || !password || !confirmPassword || password !== confirmPassword}
+              disabled={!ready || isLoading || !password || !confirmPassword || password !== confirmPassword}
             >
               {isLoading ? 'Updating...' : 'Update Password'}
             </Button>

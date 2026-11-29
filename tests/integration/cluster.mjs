@@ -42,9 +42,11 @@ export async function withCluster(run) {
       '20260906190000_public_queue_rpcs.sql', '20260906191000_queue_window_and_stale_cleanup.sql',
       '20260906192000_fix_location_capacity_trigger.sql', '20260906193000_public_signage_board.sql',
       '20260906195000_staff_actions_grants.sql', '20261129143558_atomic_queue_operations.sql',
+      '20261129170309_queue_refresh_signals.sql', '20261129170813_customer_signup_default.sql',
     ]) await pool.query(await readMigration(name));
     await pool.query(`CREATE TRIGGER appointment_capacity AFTER INSERT OR UPDATE OR DELETE ON appointments
       FOR EACH ROW EXECUTE FUNCTION public.update_location_capacity()`);
+    await pool.query('CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.handle_new_user()');
     const ids = Object.fromEntries(['site', 'long', 'short', 'staff', 'other'].map(k => [k, randomUUID()]));
     await pool.query("INSERT INTO locations VALUES ($1,'Synthetic Office','Test Lane','open',3,1,0)", [ids.site]);
     await pool.query(`INSERT INTO services(id,name,location_id,duration,max_appointments_per_slot)

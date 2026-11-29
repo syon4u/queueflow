@@ -1,13 +1,13 @@
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4'
+import { createClient, type User, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4'
 import { corsHeaders } from './cors.ts'
 
 export interface AuthContext {
-  user: any;
-  supabase: any;
+  user: User & { role: string };
+  supabase: SupabaseClient;
 }
 
-export function withAuth(handler: (req: Request, ctx: AuthContext) => Promise<Response>) {
+export function withAuth(handler: (req: Request, ctx: AuthContext) => Promise<Response>, allowedRoles?: string[]) {
   return async (req: Request): Promise<Response> => {
     // Handle CORS preflight requests
     if (req.method === 'OPTIONS') {
@@ -26,9 +26,10 @@ export function withAuth(handler: (req: Request, ctx: AuthContext) => Promise<Re
 
       // Create Supabase client
       const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-      const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+      const supabaseKey = Deno.env.get('SUPABASE_ANON_KEY')!
       
       const supabase = createClient(supabaseUrl, supabaseKey, {
+        global: { headers: { Authorization: authHeader } },
         auth: {
           autoRefreshToken: false,
           persistSession: false
@@ -61,7 +62,11 @@ export function withAuth(handler: (req: Request, ctx: AuthContext) => Promise<Re
         )
       }
 
-      const userRole = userRoles && userRoles.length > 0 ? userRoles[0].role : 'customer'
+      const roles = userRoles?.map(row => row.role) ?? [];
+      if (allowedRoles && !allowedRoles.some(role => roles.includes(role))) {
+        return Response.json({ error: 'Forbidden' }, { status: 403, headers: corsHeaders });
+      }
+      const userRole = roles[0] ?? 'customer';
 
       // Create context
       const context: AuthContext = {

@@ -1,6 +1,7 @@
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
+import { withAuth } from '../_shared/auth.ts';
+import { deliveryEnabled } from '../_shared/delivery.ts';
 import { CommunicationRequest, VariableContext, CommunicationResult } from './types.ts';
 import { replaceTemplateVariables } from './variable-replacement.ts';
 import { sendSMS } from './sms-service.ts';
@@ -11,28 +12,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const handler = async (req: Request): Promise<Response> => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+const handler = withAuth(async (req, { user, supabase: supabaseClient }) => {
+  if (req.method !== 'POST') return new Response(null, { status: 405, headers: corsHeaders });
+  if (!deliveryEnabled(Deno.env.get)) return Response.json({ error: 'Message delivery is disabled' }, { status: 503, headers: corsHeaders });
   try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_ANON_KEY') ?? '',
-    );
-
-    const authHeader = req.headers.get('Authorization')!;
-    const token = authHeader.replace('Bearer ', '');
-    const { data: { user } } = await supabaseClient.auth.getUser(token);
-
-    if (!user) {
-      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
     const { customerId, type, subject, message, templateId }: CommunicationRequest = await req.json();
 
     // Get customer details
@@ -105,6 +88,7 @@ const handler = async (req: Request): Promise<Response> => {
     }
 
     return new Response(JSON.stringify(communicationResult), {
+      status: communicationResult.success ? 200 : 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
 
@@ -115,6 +99,6 @@ const handler = async (req: Request): Promise<Response> => {
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
-};
+}, ['staff', 'admin']);
 
 serve(handler);

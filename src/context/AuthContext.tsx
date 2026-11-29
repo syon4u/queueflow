@@ -8,6 +8,7 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   role: UserRoleType | null;
+  roles: UserRoleType[];
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error?: unknown }>;
   signUp: (email: string, password: string, userData?: Record<string, unknown>) => Promise<{ error?: unknown }>;
@@ -17,107 +18,64 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const fetchUserRole = async (userId: string): Promise<UserRoleType> => {
-  try {
-    const { data: roleData } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId)
-      .maybeSingle();
-    
-    return (roleData?.role as UserRoleType) || 'customer';
-  } catch (error) {
-    console.error('Error fetching user role:', error);
-    return 'customer';
-  }
-};
+const roleOrder: UserRoleType[] = ['admin', 'power_user', 'staff', 'manager', 'customer'];
+
+async function fetchRoles(userId: string): Promise<UserRoleType[]> {
+  const { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
+  if (error) throw error;
+  const assigned = roleOrder.filter(role => data?.some(row => row.role === role));
+  return assigned.length ? assigned : ['customer'];
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [role, setRole] = useState<UserRoleType | null>(null);
+  const [roles, setRoles] = useState<UserRoleType[]>([]);
+  const role = roles[0] ?? null;
   const [loading, setLoading] = useState(true);
-
-  // The role is resolved ONCE per signed-in user. Supabase fires several auth
-  // events on a cold load (getSession, INITIAL_SESSION, SIGNED_IN,
-  // TOKEN_REFRESHED, ...) and each used to issue its own
-  // `user_roles?select=role` request. The cache is keyed by user id, holds the
-  // in-flight promise so concurrent events share one request, and is cleared
-  // when that user signs out.
-  const roleCacheRef = useRef<{ userId: string; role: Promise<UserRoleType> } | null>(null);
-
-  const resolveUserRole = (userId: string): Promise<UserRoleType> => {
-    const cached = roleCacheRef.current;
-    if (cached && cached.userId === userId) {
-      return cached.role;
-    }
-    const pending = fetchUserRole(userId);
-    roleCacheRef.current = { userId, role: pending };
-    return pending;
-  };
-
-  // Supabase hands us a fresh `user` object on every auth event even when
-  // nothing about the user changed. Keep the previous reference in that case so
-  // effects keyed on `user` (realtime subscriptions, status fetches) do not
-  // re-run on every token refresh.
-  const applySession = (next: Session | null) => {
-    setSession(next);
-    setUser(prev => {
-      const nextUser = next?.user ?? null;
-      if (prev && nextUser && prev.id === nextUser.id && prev.updated_at === nextUser.updated_at) {
-        return prev;
-      }
-      return nextUser;
-    });
-  };
+  const generation = useRef(0);
 
   useEffect(() => {
-    console.log('AuthProvider - Setting up auth state listener');
-    
-    // Set up auth state listener FIRST
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        console.log('Auth state changed:', event, session?.user?.id);
-        applySession(session);
-        
-        if (session?.user) {
-          // Use setTimeout to avoid recursion issues. IMPORTANT: keep
-          // `loading` true until the role has actually been resolved --
-          // otherwise ProtectedRoute evaluates access with role === null
-          // and bounces authenticated staff/admins off deep links.
-          const userId = session.user.id;
-          setTimeout(async () => {
-            const userRole = await resolveUserRole(userId);
-            setRole(userRole);
-            setLoading(false);
-          }, 0);
-        } else {
-          roleCacheRef.current = null;
-          setRole(null);
-          setLoading(false);
+    let cache: { id: string; pending: Promise<UserRoleType[]> } | undefined;
+    let receivedEvent = false;
+    let active = true;
+    const apply = (next: Session | null, refresh = false) => {
+      if (!active) return;
+      const version = ++generation.current;
+      const id = next?.user.id;
+      setSession(next);
+      setUser(next?.user ?? null);
+      if (!id) {
+        cache = undefined;
+        setRoles([]);
+        setLoading(false);
+        return;
+      }
+      if (cache?.id !== id || refresh) {
+        setRoles([]);
+        setLoading(true);
+        // Leave the auth callback before starting another Supabase request.
+        cache = { id, pending: new Promise<void>(resolve => setTimeout(resolve, 0)).then(() => fetchRoles(id)) };
+      }
+      cache.pending.then(assigned => {
+        if (version === generation.current) setRoles(assigned);
+      }).catch(() => {
+        if (version === generation.current) {
+          cache = undefined;
+          setRoles([]);
         }
-      }
-    );
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      console.log('Initial session check:', session?.user?.id);
-      applySession(session);
-      
-      if (session?.user) {
-        const userRole = await resolveUserRole(session.user.id);
-        setRole(userRole);
-      } else {
-        setRole(null);
-      }
-      
-      setLoading(false);
-    });
-
-    return () => {
-      console.log('AuthProvider - Cleaning up auth subscription');
-      subscription.unsubscribe();
+      }).finally(() => { if (version === generation.current) setLoading(false); });
     };
+    let pendingLookup = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, next) => {
+      const refresh = receivedEvent && event === 'TOKEN_REFRESHED';
+      receivedEvent = true;
+      apply(next, refresh && !!cache && !pendingLookup);
+    });
+    supabase.auth.getSession().then(({ data }) => {
+      if (!receivedEvent) apply(data.session);
+    }).catch(() => { if (!receivedEvent) apply(null); }).finally(() => { pendingLookup = false; });
+    return () => { active = false; ++generation.current; subscription.unsubscribe(); };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -165,11 +123,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     try {
       setLoading(true);
-      await supabase.auth.signOut();
-      roleCacheRef.current = null;
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      ++generation.current;
       setUser(null);
       setSession(null);
-      setRole(null);
+      setRoles([]);
     } catch (error) {
       console.error('Error signing out:', error);
     } finally {
@@ -181,6 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     user,
     session,
     role,
+    roles,
     loading,
     signIn,
     signUp,

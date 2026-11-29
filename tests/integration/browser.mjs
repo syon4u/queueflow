@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { queueSockets } from './realtime.mjs';
 import { withCluster, freePort } from './cluster.mjs';
 
 // Tailwind resolves its project config from the process working directory.
@@ -26,6 +27,9 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       PGRST_JWT_SECRET: secret, PGRST_SERVER_HOST: '127.0.0.1', PGRST_SERVER_PORT: String(apiPort) },
     stdio: 'ignore',
   });
+  const connected = !process.argv.includes('--polling');
+  const sockets = await queueSockets(pool, origin, connected);
+  console.log(connected ? 'Local connected protocol fixture' : 'Polling fallback with sockets blocked');
   let server, browser, startupError;
   rest.on('error', error => { startupError = error; });
   try {
@@ -38,24 +42,28 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     assert.ok((await fetch(api + '/locations')).ok);
     server = await createServer({
       root: fileURLToPath(new URL('../../', import.meta.url)), mode: 'test', logLevel: 'error',
-      define: { 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(origin),
+      define: { 'import.meta.env.VITE_QUEUEFLOW_TARGET': JSON.stringify('local'), 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(origin),
         'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(token({ role: 'anon' })) },
       server: { host: '127.0.0.1', port: uiPort, strictPort: true, hmr: false,
         proxy: { '/rest/v1': { target: api, rewrite: p => p.replace(/^\/rest\/v1/, '') } } },
     });
     await server.listen();
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_BIN, headless: true });
-    async function page(route, staff = false) {
+    async function page(route, actor) {
       const context = await browser.newContext({ serviceWorkers: 'block' });
-      await context.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+      await sockets.attach(context);
+      await context.route('**/*', r => {
+        const url = new URL(r.request().url());
+        return url.origin === origin && !url.pathname.startsWith('/functions/v1/') ? r.continue() : r.abort();
+      });
       // No hosted Auth or Realtime service. Seed only this local staff session.
-      if (staff) {
+      if (actor) {
         await context.addInitScript(({ session, origin }) => {
           if (location.origin === origin) localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
         }, { origin, session: {
-          access_token: token({ role: 'authenticated', sub: ids.staff }), refresh_token: randomUUID(),
+          access_token: token({ role: 'authenticated', sub: actor }), refresh_token: randomUUID(),
           expires_at: exp, expires_in: 3600, token_type: 'bearer',
-          user: { id: ids.staff, role: 'authenticated', aud: 'authenticated', email: 'clerk@example.invalid',
+          user: { id: actor, role: 'authenticated', aud: 'authenticated', email: 'clerk@example.invalid',
             app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
         } });
       }
@@ -64,7 +72,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await tab.goto(origin + route);
       return tab;
     }
-    const [staff, sign, booking] = await Promise.all([page('/staff', true), page('/digital-signage?location=' + ids.site), page('/customer')]);
+    const [staff, sign, booking] = await Promise.all([page('/staff', ids.staff), page('/digital-signage?location=' + ids.site), page('/customer')]);
     await staff.getByRole('button', { name: 'Call Next Customer' }).waitFor();
     const form = booking.locator('form').filter({ has: booking.locator('#firstName') });
     async function fillBooking() {
@@ -79,6 +87,8 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await form.locator('#preferredDate').fill(tomorrow);
       await form.locator('#preferredTime').fill('09:00');
     }
+    assert.equal(await form.locator('label[for="service"]').evaluate(label => label.control?.id), 'service');
+    assert.equal(await form.locator('label[for="location"]').evaluate(label => label.control?.id), 'location');
     await fillBooking();
     let lostId;
     await booking.route('**/rpc/public_create_appointment_once', async route => {
@@ -122,19 +132,21 @@ await withCluster(async ({ pool, ids, apiUri }) => {
 
     async function observed(label, at, fn) {
       await fn();
-      console.log('PASS', label, ((Date.now()-at)/1000).toFixed(1) + 's');
+      const elapsed = Date.now() - at;
+      console.log('PASS', label, elapsed + 'ms');
+      assert.ok(elapsed < (connected ? 2000 : 35000), label + ' exceeded freshness target');
     }
-    const statusB = await page('/status');
-    await statusB.locator('#confirmation').fill(walk.confirmation_code);
-    await statusB.getByRole('button', { name: 'Find My Status' }).click();
-    await statusB.getByText('#2', { exact: true }).waitFor();
-    await statusB.getByText(/37 min wait/).waitFor();
     const ticket = (tab, id) => tab.getByText('#' + id.slice(-8).toUpperCase(), { exact: true });
     const row = (name) => staff.getByRole('row').filter({ hasText: name });
     await Promise.all([
       observed('signage saw walk-in', atWalk, () => ticket(sign,walk.appointment_id).waitFor()),
       observed('staff saw walk-in', atWalk, () => row('Beta Example').waitFor()),
     ]);
+    const statusB = await page('/status');
+    await statusB.locator('#confirmation').fill(walk.confirmation_code);
+    await statusB.getByRole('button', { name: 'Find My Status' }).click();
+    await statusB.getByText('#2', { exact: true }).waitFor();
+    await statusB.getByText(/37 min wait/).waitFor();
     for (const [name,id] of [['Alpha Sample',lostId],['Beta Example',walk.appointment_id]]) {
       assert.equal(await row(name).count(),1);
       assert.equal(await ticket(sign,id).count(),1);
@@ -146,6 +158,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     await staff.getByRole('button', { name: 'Mark Served' }).click();
 
     await Promise.all([
+      ...(connected ? [observed('kiosk moved to #1', atServed, () => kiosk.getByText('#1', {exact:true}).waitFor())] : []),
       observed('staff removed served row', atServed, () => row('Alpha Sample').waitFor({ state:'detached' })),
       observed('signage removed served ticket', atServed, () => ticket(sign,lostId).waitFor({state:'detached'})),
       observed('customer A saw completion', atServed, () => statusA.getByText('Service Completed', {exact:true}).waitFor()),
@@ -159,10 +172,51 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     const { rows } = await pool.query('SELECT public_find_appointment(p_code=>$1) AS next', [walk.confirmation_code]);
     assert.equal(rows[0].next.estimated_wait_minutes,0);
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM appointments')).rows[0].n,2);
+    assert.equal(sockets.deliveries > 0, connected);
     console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
+    if (connected) {
+      const translated = await page('/digital-signage?location=' + ids.site);
+      await translated.evaluate(() => localStorage.setItem('i18nextLng', 'es'));
+      await translated.reload();
+      await translated.getByText('Estadísticas de la fila', {exact:true}).waitFor();
+      assert.equal(await translated.locator('html').getAttribute('lang'), 'es');
+      await translated.getByRole('button', {name:'Vista compacta'}).focus();
+      await translated.keyboard.press('Enter');
+      await translated.getByRole('button', {name:'Vista completa'}).waitFor();
+      await translated.context().close();
+      console.log('PASS signage Spanish, document language, keyboard-operated display modes');
+      const anon = await page('/admin');
+      await anon.waitForURL(origin + '/auth');
+      const clerk = await page('/admin', ids.staff);
+      await clerk.waitForURL(origin + '/staff');
+      for (const [roles, route, expected] of [
+        [['customer'], '/staff', '/'], [['manager'], '/admin', '/performance-report'],
+        [['power_user'], '/admin', '/power-user'], [['staff','power_user'], '/power-user', '/power-user'],
+        [['admin'], '/admin', '/admin'],
+      ]) {
+        const actor = randomUUID();
+        await pool.query('INSERT INTO profiles(id) VALUES ($1)', [actor]);
+        for (const role of roles) await pool.query('INSERT INTO user_roles VALUES ($1,$2)', [actor, role]);
+        const tab = await page(route, actor);
+        await tab.waitForURL(origin + expected);
+        if (expected === '/power-user') await tab.getByRole('button', { name: /Services/i }).first().waitFor();
+        if (expected === '/performance-report') await tab.getByRole('heading', {name:'Performance Reports'}).first().waitFor();
+        if (expected === '/admin') {
+          await tab.getByRole('button', {name:'SMS Commands', exact:true}).first().click();
+          await tab.locator('#sms-test-message').fill('CANCEL');
+          await tab.getByRole('button', {name:'Test', exact:true}).click();
+          await tab.getByText('Your sample appointment has been cancelled.').waitFor();
+          await tab.getByText(origin + '/functions/v1/sms-webhook', {exact:true}).waitFor();
+          assert.equal((await pool.query("SELECT count(*) FROM appointments WHERE status='cancelled'")).rows[0].count,'0');
+        }
+        console.log('PASS portal', roles.join('+'), route, '->', expected);
+        await tab.context().close();
+      }
+    }
   } finally {
     await browser?.close();
     await server?.close();
+    await sockets.close();
     if (rest.pid && rest.exitCode === null && rest.signalCode === null) {
       const stopped = new Promise(resolve => rest.once('close', resolve));
       rest.kill();

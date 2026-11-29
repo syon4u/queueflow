@@ -1,3 +1,4 @@
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -73,6 +74,9 @@ export const useQueueStatus = (
       };
     },
   });
+
+  const site = result.data?.location_id;
+  useQueueRefresh(!!site && ['scheduled', 'checked_in', 'in_progress'].includes(result.data?.status ?? ''), site, result.refetch);
 
   async function refetch() {
     const params = confirmationNumber ? { code: confirmationNumber.trim() } : { lastName: lastName?.trim(), phone: phone?.trim() };

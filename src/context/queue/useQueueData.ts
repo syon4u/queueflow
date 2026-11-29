@@ -1,3 +1,4 @@
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,7 +25,8 @@ const mapAppointmentStatusToCustomerStatus = (appointmentStatus: string): Custom
 export const useQueueData = () => {
   const { user, role } = useAuth();
   
-  const { data: appointmentsData = [] } = useQuery({
+  const enabled = !!user && ['staff', 'power_user', 'admin'].includes(role || '');
+  const { data: appointmentsData = [], refetch } = useQuery({
     queryKey: ['queue-appointments', user?.id],
     queryFn: async () => {
       // "Today" and the queue window are defined once in src/lib/dateRanges.ts so
@@ -57,7 +59,6 @@ export const useQueueData = () => {
         throw error;
       }
 
-      console.log('QueueContext - Raw appointments data:', data);
 
       // Only people who have actually arrived (or been resolved today) belong in the
       // queue. A booking that is still 'scheduled' has not checked in yet — it used to
@@ -90,14 +91,13 @@ export const useQueueData = () => {
         assignedStaffId: appointment.assigned_staff_id
       }));
 
-      console.log('QueueContext - Transformed customers:', transformedCustomers);
-      console.log('QueueContext - Customers with serving status:', transformedCustomers.filter(c => c.status === 'serving'));
       
       return transformedCustomers;
     },
     refetchInterval: 30000,
-    enabled: !!user && ['staff', 'power_user', 'admin'].includes(role || '')
+    enabled
   });
 
+  useQueueRefresh(enabled, undefined, refetch);
   return { customers: appointmentsData || [] };
 };

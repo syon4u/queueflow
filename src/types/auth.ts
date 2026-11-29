@@ -3,6 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 
 // Define role enum for better type safety
 export enum UserRole {
+  MANAGER = 'manager',
   ADMIN = 'admin',
   STAFF = 'staff',
   CUSTOMER = 'customer',
@@ -10,7 +11,7 @@ export enum UserRole {
 }
 
 // Union type for roles - provides flexibility while maintaining type safety
-export type UserRoleType = 'admin' | 'staff' | 'customer' | 'power_user';
+export type UserRoleType = 'manager' | 'admin' | 'staff' | 'customer' | 'power_user';
 
 export interface AuthUser extends User {
   role?: UserRoleType;
@@ -76,16 +77,15 @@ export interface RolePermissions {
 
 // Type guards for better type safety
 export const isValidUserRole = (role: string): role is UserRoleType => {
-  return ['admin', 'staff', 'customer', 'power_user'].includes(role);
+  return ['admin', 'staff', 'manager', 'customer', 'power_user'].includes(role);
 };
 
 export const getUserRolePermissions = (role: UserRoleType | null): RolePermissions => {
-  // Role checks disabled - grant all permissions regardless of role
   return {
-    canManageUsers: true,
-    canManageStaff: true,
-    canViewAdmin: true,
-    canManageAppointments: true,
-    canViewReports: true,
+    canManageUsers: role === 'admin' || role === 'power_user',
+    canManageStaff: role === 'admin' || role === 'power_user',
+    canViewAdmin: role === 'admin',
+    canManageAppointments: role === 'admin' || role === 'staff',
+    canViewReports: !!role && role !== 'customer',
   };
 };

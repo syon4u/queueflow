@@ -1,27 +1,12 @@
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4'
+import { withAuth } from '../_shared/auth.ts';
+import { corsHeaders } from '../_shared/cors.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
-
-Deno.serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
-
+Deno.serve(withAuth(async (req, { supabase }) => {
   try {
-    // Create Supabase client
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    
-    const supabase = createClient(supabaseUrl, supabaseKey);
-
     const { searchQuery } = await req.json();
 
-    if (!searchQuery) {
+    if (typeof searchQuery !== 'string' || !/^[A-Za-z0-9+@. _()-]{3,160}$/.test(searchQuery)) {
       return new Response(
         JSON.stringify({ error: 'Search query is required' }),
         { 
@@ -31,7 +16,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    console.log('Searching for customer with query:', searchQuery);
+
 
     // Search for customers by phone or email
     const { data: customers, error: customerError } = await supabase
@@ -124,4 +109,4 @@ Deno.serve(async (req) => {
       }
     );
   }
-});
+}, ['staff', 'admin', 'power_user']));

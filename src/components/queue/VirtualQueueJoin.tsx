@@ -122,15 +122,15 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
         locations: { name: appointment.location_name },
         qrCode: qrData,
         ticketId: appointment.confirmation_code,
-        position: (queueStats?.waiting || 0) + 1,
-        estimatedWait: queueStats?.estimatedWait ?? 0
+        position: appointment.position ?? 0,
+        estimatedWait: appointment.estimated_wait_minutes
       };
 
       onJoinSuccess(ticketData);
 
       toast({
         title: t('public.virtualQueue.join.joinedTitle'),
-        description: t('public.virtualQueue.join.joinedDescription', { position: ticketData.position, service: appointment.service_name }),
+        description: t('public.mobileQueue.tracker.status.scheduled'),
       });
 
     } catch (error) {

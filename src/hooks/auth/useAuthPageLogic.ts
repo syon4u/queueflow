@@ -40,31 +40,6 @@ export const useAuthPageLogic = () => {
     handleOAuthCallback();
   }, [searchParams]);
 
-  // Redirect logic
-  useEffect(() => {
-    if (!loading && user && role) {
-      console.log('AuthPage: User authenticated with role, redirecting...', { user: user.email, role });
-      
-      // Determine redirect path based on role
-      let redirectTo = '/staff'; // default for staff role
-      
-      if (role === 'admin') {
-        redirectTo = '/admin';
-      } else if (role === 'power_user') {
-        redirectTo = '/power-user';
-      } else if (role === 'staff') {
-        redirectTo = '/staff';
-      }
-      
-      // Use previous location if it was trying to access a protected route
-      if (state?.from?.pathname && state.from.pathname !== '/auth') {
-        redirectTo = state.from.pathname;
-      }
-      
-      console.log('AuthPage: Redirecting to:', redirectTo);
-    }
-  }, [user, role, loading, state]);
-
   const handleSignIn = async (email: string, password: string) => {
     setIsLoading(true);
     setError(null);

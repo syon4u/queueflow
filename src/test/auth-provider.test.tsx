@@ -131,6 +131,28 @@ describe('AuthProvider', () => {
     expect(roleLookups).toHaveLength(1);
   });
 
+  it('discards a delayed role response after sign-out', async () => {
+    let emit!: (event: string, session: Session | null) => void;
+    let resolveRoles!: (response: unknown) => void;
+    vi.mocked(supabase.auth.onAuthStateChange).mockImplementationOnce((cb => {
+      emit = cb as typeof emit;
+      return { data: { subscription: { unsubscribe: vi.fn() } } };
+    }) as unknown as typeof supabase.auth.onAuthStateChange);
+    const pending = new Promise(resolve => { resolveRoles = resolve; });
+    const eq = vi.fn(() => pending);
+    vi.mocked(supabase.from).mockReturnValueOnce({ select: () => ({ eq }) } as unknown as ReturnType<typeof supabase.from>);
+    render(<AuthProvider><AuthConsumer /></AuthProvider>);
+    reactTesting.act(() => emit('SIGNED_IN', { user:{id:'former-employee'} } as Session));
+    await waitFor(() => expect(eq).toHaveBeenCalled());
+    await reactTesting.act(async () => {
+      emit('SIGNED_OUT', null);
+      resolveRoles({ data:[{role:'admin'}] });
+      await pending;
+    });
+    expect(screen.getByTestId('user')).toHaveTextContent('null');
+    expect(screen.getByTestId('role')).toHaveTextContent('null');
+  });
+
   it('should call signInWithPassword when signIn is called', async () => {
     vi.mocked(supabase.auth.signInWithPassword).mockResolvedValueOnce({
       data: {},

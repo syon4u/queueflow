@@ -2,7 +2,6 @@
 import React from 'react';
 import { User, Shield, Calendar, Clock, Loader2 } from 'lucide-react';
 import { UserData } from '@/hooks/admin/use-user-management';
-import { UserRoleSelector } from './UserRoleSelector';
 import {
   Table,
   TableBody,
@@ -15,11 +14,10 @@ import { format } from 'date-fns';
 
 interface UsersTableProps {
   users: UserData[];
-  onRoleChange: (userId: string, role: string) => void;
   isLoading?: boolean;
 }
 
-export const UsersTable = ({ users, onRoleChange, isLoading = false }: UsersTableProps) => {
+export const UsersTable = ({ users, isLoading = false }: UsersTableProps) => {
   // Function to get badge color based on role
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
@@ -58,7 +56,7 @@ export const UsersTable = ({ users, onRoleChange, isLoading = false }: UsersTabl
           </TableHeader>
           <TableBody>
             <TableRow>
-              <TableCell colSpan={6} className="text-center py-8">
+              <TableCell colSpan={5} className="text-center py-8">
                 <div className="flex items-center justify-center">
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                   Loading users...
@@ -87,7 +85,7 @@ export const UsersTable = ({ users, onRoleChange, isLoading = false }: UsersTabl
         <TableBody>
           {users.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+              <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
                 No users found. Try adjusting your search or check if you have admin permissions.
               </TableCell>
             </TableRow>
@@ -118,13 +116,6 @@ export const UsersTable = ({ users, onRoleChange, isLoading = false }: UsersTabl
                     <Clock className="h-3 w-3 mr-1" />
                     {formatDate(user.last_sign_in_at)}
                   </div>
-                </TableCell>
-                <TableCell>
-                  <UserRoleSelector 
-                    currentRole={user.role || 'customer'}
-                    userId={user.id}
-                    onRoleChange={onRoleChange}
-                  />
                 </TableCell>
               </TableRow>
             ))

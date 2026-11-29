@@ -25,7 +25,7 @@ const AuthPage: React.FC = () => {
 
   // If user is authenticated, redirect to appropriate page
   if (user && role) {
-    const redirectTo = role === 'admin' ? '/admin' : role === 'power_user' ? '/power-user' : '/staff';
+    const redirectTo = { admin: '/admin', power_user: '/power-user', manager: '/performance-report', staff: '/staff', customer: '/customer' }[role];
     return <Navigate to={state?.from?.pathname || redirectTo} replace />;
   }
 

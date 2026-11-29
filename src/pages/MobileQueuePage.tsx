@@ -1,3 +1,4 @@
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,12 +26,13 @@ const MobileQueuePage = () => {
   const appointmentId = searchParams.get('appointment');
   
   // Live position for the progress tab (the Position tab has its own tracker).
-  const { data: appointment } = useQuery({
+  const { data: appointment, refetch } = useQuery({
     queryKey: ['mobile-queue-appointment', appointmentId],
     queryFn: () => findPublicAppointment({ appointmentId: appointmentId! }),
     enabled: !!appointmentId,
     refetchInterval: 30000,
   });
+  useQueueRefresh(!!appointment?.location_id, appointment?.location_id ?? undefined, refetch);
   const progressData = {
     currentPosition: appointment?.position ?? 0,
     totalInQueue: appointment?.total_in_queue ?? 0,

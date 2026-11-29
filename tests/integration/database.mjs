@@ -3,6 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { withCluster } from './cluster.mjs';
 
 await withCluster(async ({ pool, ids }) => {
+  const signedUp = randomUUID();
+  await pool.query('INSERT INTO auth.users VALUES ($1,$2,$3)', [signedUp, 'signup@example.invalid', { role:'admin' }]);
+  assert.deepEqual((await pool.query('SELECT role FROM user_roles WHERE user_id=$1', [signedUp])).rows, [{ role:'customer' }]);
+  console.log('PASS signup assigned customer through database trigger');
   // Each operation leases its own connection and commits as its actual API role.
   async function query(sql, args = [], actor) {
     const db = await pool.connect();
@@ -28,6 +32,11 @@ await withCluster(async ({ pool, ids }) => {
   const count = async (table) => Number((await pool.query('SELECT count(*) FROM ' + table)).rows[0].count);
   const key = randomUUID(), slot = '2030-11-03T01:30:00-04:00';
   const bookings = await Promise.all(Array.from({ length: 8 }, () => create(key, 'Alpha', ids.long, false, slot)));
+  assert.equal(await query('(SELECT count(*)::int FROM public.queue_revisions)'), 1);
+  assert.equal(await query("has_table_privilege(current_user, 'public.queue_revisions', 'update')"), false);
+  assert.equal(await query("has_table_privilege(current_user, 'public.queue_revisions', 'insert')", [], ids.staff), false);
+  assert.deepEqual((await pool.query("SELECT attname FROM pg_attribute WHERE attrelid='public.queue_revisions'::regclass AND attnum > 0 ORDER BY attnum")).rows.map(r => r.attname), ['location_id','revision']);
+  console.log('PASS public signal contains location and revision only, API roles read-only');
   const first = bookings[0];
   assert.equal(new Set(bookings.map(a => a.appointment_id)).size, 1);
   assert.equal(await count('appointments'), 1);

@@ -23,10 +23,10 @@ CREATE TABLE customers (
   confirmation_number text DEFAULT ('CUST-' || upper(left(gen_random_uuid()::text,8))),
   created_at timestamptz DEFAULT now()
 );
-CREATE TABLE profiles (id uuid PRIMARY KEY, availability_status text, unavailable_reason text, unavailable_since timestamptz);
-CREATE TABLE user_roles (user_id uuid PRIMARY KEY REFERENCES profiles, role text);
+CREATE TABLE profiles (id uuid PRIMARY KEY, availability_status text, unavailable_reason text, unavailable_since timestamptz, first_name text, last_name text, email text, status text, updated_at timestamptz);
+CREATE TABLE user_roles (user_id uuid REFERENCES profiles, role text, PRIMARY KEY(user_id, role));
 CREATE FUNCTION public.get_current_user_role() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
-  SELECT coalesce((SELECT role FROM public.user_roles WHERE user_id = auth.uid()), 'customer')
+  SELECT coalesce((SELECT role FROM public.user_roles WHERE user_id = auth.uid() LIMIT 1), 'customer')
 $$;
 CREATE TABLE appointments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), status appointment_status NOT NULL,
@@ -64,3 +64,6 @@ GRANT SELECT, INSERT, UPDATE ON appointments, customers TO anon, authenticated;
 GRANT UPDATE ON locations TO authenticated;
 GRANT SELECT ON user_roles, profiles TO authenticated;
 GRANT SELECT, INSERT ON staff_notification_queue TO authenticated;
+
+CREATE PUBLICATION supabase_realtime FOR TABLE appointments;
+CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb);

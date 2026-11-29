@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Clock, Users, MapPin, Bell, QrCode, RefreshCw } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { formatWaitTime } from '@/lib/queue';
 import { customerName, findPublicAppointment } from '@/lib/publicQueue';
@@ -40,7 +40,7 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
   const { t, i18n } = useTranslation();
 
   // Fetch queue position data
-  const { data: queueData, isLoading, error } = useQuery({
+  const { data: queueData, isLoading, error, refetch } = useQuery({
     queryKey: ['queue-position', appointmentId],
     queryFn: async (): Promise<QueuePosition> => {
       // The queue-position edge function rejects anonymous callers (401); the
@@ -70,42 +70,14 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
     enabled: !!appointmentId
   });
 
-  // Set up real-time subscription
+  useQueueRefresh(!!queueData?.location_id, queueData?.location_id, refetch);
+  const previous = useRef<QueuePosition>();
   useEffect(() => {
-    if (!appointmentId) return;
-
-    const channel = supabase
-      .channel('mobile-queue-updates')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'appointments',
-          filter: `id=eq.${appointmentId}`
-        },
-        (payload) => {
-          console.log('Queue update received:', payload);
-          queryClient.invalidateQueries({ queryKey: ['queue-position', appointmentId] });
-          
-          // Show notification for important status changes
-          if (payload.eventType === 'UPDATE' && payload.new.status !== payload.old?.status) {
-            if (payload.new.status === 'in_progress') {
-              toast({
-                title: t('public.mobileQueue.tracker.calledTitle'),
-                description: t('public.mobileQueue.tracker.calledDescription'),
-                className: "bg-green-50 border-green-200",
-              });
-            }
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [appointmentId, queryClient, toast, t]);
+    if (previous.current?.appointment_id === appointmentId && previous.current.status === 'checked_in' && queueData?.status === 'in_progress') {
+      toast({ title: t('public.mobileQueue.tracker.calledTitle'), description: t('public.mobileQueue.tracker.calledDescription') });
+    }
+    previous.current = queueData;
+  }, [queueData, appointmentId, toast, t]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

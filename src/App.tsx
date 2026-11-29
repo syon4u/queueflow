@@ -1,7 +1,7 @@
 
 import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from '@/context/AuthContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { QueueProvider } from '@/context/QueueContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute, AdminRoute, StaffRoute, PowerUserRoute } from '@/components/ProtectedRoute';
@@ -38,15 +38,20 @@ const BackendHealthPage = React.lazy(() => import('@/pages/BackendHealthPage'));
 const DesignSystemPage = React.lazy(() => import('@/pages/DesignSystemPage'));
 const DesignSystemIndexPage = React.lazy(() => import('@/pages/DesignSystemIndexPage'));
 
-// Create a query client instance
-const queryClient = new QueryClient();
+function SessionQueries({ children }: { children: React.ReactNode }) {
+  const { user, roles } = useAuth();
+  const scope = [user?.id, ...roles].join('/');
+  const client = React.useMemo(() => new QueryClient(), [scope]);
+  React.useEffect(() => () => client.clear(), [client]);
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
 
 function App() {
   return (
     <Router basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <div className="min-h-screen bg-background">
         <AuthProvider>
-          <QueryClientProvider client={queryClient}>
+          <SessionQueries>
             <QueueProvider>
               <ErrorBoundary>
               <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">Loading…</div>}>
@@ -95,9 +100,9 @@ function App() {
                 } />
                 
                 <Route path="/performance-report" element={
-                  <StaffRoute>
+                  <ProtectedRoute requiredRole={['manager', 'staff', 'power_user', 'admin']}>
                     <PerformanceReportPage />
-                  </StaffRoute>
+                  </ProtectedRoute>
                 } />
                 
                 {/* Power User routes */}
@@ -128,7 +133,7 @@ function App() {
               <Toaster />
               <Sonner />
             </QueueProvider>
-          </QueryClientProvider>
+          </SessionQueries>
         </AuthProvider>
       </div>
     </Router>

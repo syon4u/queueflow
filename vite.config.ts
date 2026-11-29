@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin, type ResolvedConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ResolvedConfig } from "vite";
+import { resolveTarget } from './src/integrations/supabase/config';
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { copyFile } from "fs/promises";
@@ -30,7 +31,13 @@ function spaFallback(): Plugin {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => {
+  if (command === 'build') {
+    const env = loadEnv(mode, process.cwd(), 'VITE_');
+    resolveTarget({ url: env.VITE_SUPABASE_URL, key: env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY,
+      project: env.VITE_SUPABASE_PROJECT_ID, target: env.VITE_QUEUEFLOW_TARGET, mode });
+  }
+  return ({
   server: {
     host: "::",
     port: 8080,
@@ -87,4 +94,5 @@ export default defineConfig(({ mode }) => ({
     // Keep console.error/warn; strip debug logging from production bundles.
     pure: mode === 'production' ? ['console.log', 'console.debug', 'console.info'] : [],
   },
-}));
+});
+});

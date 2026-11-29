@@ -1,3 +1,4 @@
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,12 +37,9 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
   useEffect(() => {
     const generateQRCode = async () => {
       try {
-        const qrData = JSON.stringify({
-          appointmentId,
-          customerId: customerData.phone,
-          type: 'checkin'
-        });
-        const url = await QRCode.toDataURL(qrData, {
+        const trackingUrl = new URL(import.meta.env.BASE_URL + 'mobile-queue', window.location.origin);
+        trackingUrl.searchParams.set('appointment', appointmentId);
+        const url = await QRCode.toDataURL(trackingUrl.href, {
           width: 200,
           margin: 2,
         });
@@ -52,7 +50,7 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
     };
 
     generateQRCode();
-  }, [appointmentId, customerData.phone]);
+  }, [appointmentId]);
 
   // Countdown timer
   useEffect(() => {
@@ -70,11 +68,13 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
   }, []);
 
   // Appointment details + live queue position (one public RPC, refreshed while the ticket is shown)
-  const { data: appointment } = useQuery({
+  const { data: appointment, refetch } = useQuery({
     queryKey: ['kiosk-appointment', appointmentId],
     queryFn: () => findPublicAppointment({ appointmentId }),
     refetchInterval: 15000,
   });
+
+  useQueueRefresh(!!locationId, locationId, refetch);
 
   const appointmentDetails = appointment
     ? {

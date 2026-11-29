@@ -18,7 +18,7 @@ export const UserAdministrationErrorState: React.FC<UserAdministrationErrorState
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">User Administration</h2>
-          <p className="text-gray-600">Manage user accounts, roles, and permissions (role checks disabled)</p>
+          <p className="text-gray-600">Manage user accounts, roles, and permissions</p>
         </div>
       </div>
       
