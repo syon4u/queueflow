@@ -1,5 +1,6 @@
 -- The repository's migration history begins after these base tables existed.
 -- Reconstruct only the columns and foreign keys used by the queue portals.
+CREATE ROLE service_role;
 CREATE ROLE anon;
 CREATE ROLE authenticated;
 CREATE ROLE authenticator LOGIN NOINHERIT;
@@ -67,3 +68,13 @@ GRANT SELECT, INSERT ON staff_notification_queue TO authenticated;
 
 CREATE PUBLICATION supabase_realtime FOR TABLE appointments;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb);
+
+
+-- Historical profile policies allow self-read, with admin management. Synthetic
+-- tests exercise both an allowed update and an RLS-filtered zero-row update.
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+GRANT UPDATE ON profiles TO authenticated;
+CREATE POLICY fixture_read_profile ON profiles FOR SELECT TO authenticated
+  USING (id = auth.uid() OR public.get_current_user_role() IN ('admin','power_user'));
+CREATE POLICY fixture_admin_profile ON profiles FOR ALL TO authenticated
+  USING (public.get_current_user_role() = 'admin');

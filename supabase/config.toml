@@ -18,3 +18,8 @@ additional_redirect_urls = ["http://127.0.0.1:8080/reset-password", "http://loca
 
 [functions.customer-history]
 verify_jwt = true
+
+# Twilio signs the canonical webhook URL and form fields. The handler verifies
+# that signature before it accesses any data.
+[functions.sms-webhook]
+verify_jwt = false

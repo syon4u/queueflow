@@ -53,7 +53,7 @@ export const useStaffAvailability = () => {
         const { error } = await supabase
           .from('profiles')
           .update(updateData)
-          .eq('id', user.id);
+          .eq('id', user.id).select('id').single();
 
         if (error) throw error;
 

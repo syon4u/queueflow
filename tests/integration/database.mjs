@@ -110,4 +110,46 @@ await withCluster(async ({ pool, ids }) => {
   await assert.rejects(check(legacy), /cancelled/);
   console.log('PASS failed audit rolled back the transition and cancellation prevented stale check-in');
   console.log('PASS configured hourly limit, last-seat race, private receipts, anonymous RLS and legacy booking signature');
+  const incoming = '+12025550107';
+  const sid = () => 'SM' + randomUUID().replaceAll('-', '');
+  async function sms(messageId, body) {
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      await db.query('SET LOCAL ROLE service_role');
+      const result = await db.query('SELECT public.process_verified_sms($1,$2,$3) AS reply', [messageId,incoming,body]);
+      await db.query('COMMIT');
+      return result.rows[0].reply;
+    } catch (error) { await db.query('ROLLBACK'); throw error; }
+    finally { db.release(); }
+  }
+  const addSmsBooking = date => query("public_create_appointment('SMS','Fixture','(202) 555-0107',p_service_id=>$1,p_location_id=>$2,p_scheduled_time=>$3)", [ids.long, ids.site, date]);
+  const smsTicket = await addSmsBooking('2040-03-15T09:00:00Z');
+  assert.match(await sms(sid(),'R'), /2040-03-15 09:00 UTC/);
+  // Existing authorized customer updates also maintain the SMS lookup index.
+  const editor = await pool.connect();
+  try {
+    await editor.query('BEGIN');
+    await editor.query('SET LOCAL ROLE authenticated');
+    await editor.query("SELECT set_config('request.jwt.claims', $1, true)",[JSON.stringify({sub:ids.staff})]);
+    const changed = await editor.query("UPDATE customers SET phone=$2 WHERE phone=$1", ['(202) 555-0107','+1 202-555-0107']);
+    assert.equal(changed.rowCount, 1);
+  } finally { await editor.query('ROLLBACK'); editor.release(); }
+  const delaySid = sid();
+  await Promise.all([sms(delaySid,'LATE 10'),sms(delaySid,'LATE 10')]);
+  const notes = (await pool.query('SELECT notes FROM appointments WHERE id=$1',[smsTicket.appointment_id])).rows[0].notes;
+  assert.equal(notes.match(/10 minute delay/g).length,1);
+  await assert.rejects(sms(delaySid,'CANCEL'), /Message receipt conflict/);
+  const cancelSid = sid();
+  const cancelled = await sms(cancelSid,'CANCEL');
+  assert.match(cancelled,/has been cancelled/);
+  const second = await addSmsBooking('2040-03-16T09:00:00Z');
+  assert.equal(await sms(cancelSid,'CANCEL'),cancelled);
+  assert.equal((await find(second)).status,'scheduled');
+  await addSmsBooking('2040-03-17T09:00:00Z');
+  assert.match(await sms(sid(),'CANCEL'),/confirmation code/);
+  await assert.rejects(query('process_verified_sms($1,$2,$3)',[sid(),incoming,'R']),/permission denied/);
+  await assert.rejects(query('process_verified_sms($1,$2,$3)',[sid(),incoming,'R'],ids.staff),/permission denied/);
+  console.log('PASS SMS role isolation, unique appointment match, simultaneous redelivery and cancellation replay across bookings');
+
 });

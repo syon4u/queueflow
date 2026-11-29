@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Activity, Clock, XCircle } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +16,7 @@ interface StaffStatusSectionProps {
 
 const StaffStatusSection: React.FC<StaffStatusSectionProps> = ({ onStatusChange }) => {
   const { user } = useAuth();
+  const queries = useQueryClient();
   const { toast } = useToast();
   const { t } = useTranslation();
   const [currentStatus, setCurrentStatus] = useState<string>('inactive');
@@ -62,12 +64,16 @@ const StaffStatusSection: React.FC<StaffStatusSectionProps> = ({ onStatusChange 
         .from('profiles')
         .update({ 
           status: newStatus,
+          availability_status: newStatus === 'active' ? 'available' : 'unavailable',
+          unavailable_since: newStatus === 'active' ? null : new Date().toISOString(),
+          unavailable_reason: null,
           updated_at: new Date().toISOString()
         })
-        .eq('id', user.id);
+        .eq('id', user.id).select('id').single();
       
       if (error) throw error;
       
+      await queries.invalidateQueries({queryKey:['staff-availability', user.id]});
       setCurrentStatus(newStatus);
       setReturnTime(null);
       onStatusChange();

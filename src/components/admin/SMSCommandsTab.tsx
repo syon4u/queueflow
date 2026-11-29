@@ -141,7 +141,7 @@ export const SMSCommandsTab: React.FC = () => {
               </code>
             </div>
             <p className="text-gray-600">
-              Configure this URL in your Twilio webhook settings to enable two-way SMS functionality.
+              Inbound SMS requires server-side activation and a signed provider request to this exact URL.
             </p>
             <p className="text-gray-600">
               Commands are case-insensitive.

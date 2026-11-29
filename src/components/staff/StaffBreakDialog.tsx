@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import BreakTypeSelector from './break/BreakTypeSelector';
-import HandoverStaffSelector from './break/HandoverStaffSelector';
 
 interface StaffBreakDialogProps {
   open: boolean;
@@ -34,9 +33,6 @@ const StaffBreakDialog: React.FC<StaffBreakDialogProps> = ({
     setBreakType,
     customDuration,
     setCustomDuration,
-    handoverStaffId,
-    setHandoverStaffId,
-    availableStaff,
     handleTakeBreak,
     getDuration
   } = useStaffBreak(onBreakStatusChange);
@@ -64,11 +60,6 @@ const StaffBreakDialog: React.FC<StaffBreakDialogProps> = ({
             onCustomDurationChange={setCustomDuration}
           />
           
-          <HandoverStaffSelector 
-            handoverStaffId={handoverStaffId}
-            onHandoverStaffChange={setHandoverStaffId}
-            availableStaff={availableStaff}
-          />
         </div>
 
         <DialogFooter>
