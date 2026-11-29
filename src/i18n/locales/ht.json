@@ -118,6 +118,21 @@
     "totalWaiting": "Total kliyan k ap tann"
   },
   "staff": {
+    "availability": {
+      "heading": "Eta anplwaye a: {{status}}",
+      "available": "Disponib",
+      "unavailable": "Pa disponib",
+      "on_break": "An poz",
+      "in_meeting": "Nan reyinyon"
+    },
+    "yourStatus": "Eta ou",
+    "statusActive": "Aktif",
+    "statusInactive": "Inaktif",
+    "statusOnBreak": "An poz",
+    "setActive": "Kòmanse sèvis",
+    "setInactive": "Fini sèvis",
+    "takeBreak": "Pran yon poz",
+    "statusFetchError": "Nou pa t kapab chaje eta sèvis la.",
     "alertsUnavailable": "Notifikasyon yo pa t ka chaje.",
     "noAlerts": "Pa gen notifikasyon kounye a.",
     "deviceAlerts": "Aktive notifikasyon sou aparèy la",

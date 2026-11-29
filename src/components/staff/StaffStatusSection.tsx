@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Activity, Clock, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '@/integrations/supabase/client';
+import { useMyStaffShift } from '@/hooks/use-staff-availability';
 import StaffBreakDialog from './StaffBreakDialog';
 
 interface StaffStatusSectionProps {
@@ -18,57 +19,30 @@ const StaffStatusSection: React.FC<StaffStatusSectionProps> = ({ onStatusChange 
   const queries = useQueryClient();
   const { toast } = useToast();
   const { t } = useTranslation();
-  const [currentStatus, setCurrentStatus] = useState<string>('inactive');
+  const shift = useMyStaffShift();
+  const [saving, setSaving] = useState(false);
+  const statusLabel = {
+    available: 'staff.statusActive', on_break: 'staff.statusOnBreak',
+    in_meeting: 'staff.availability.in_meeting', unavailable: 'staff.statusInactive',
+  }[shift.status];
   const [showBreakDialog, setShowBreakDialog] = useState(false);
   
-  const userId = user?.id;
-
-  const fetchStatus = useCallback(async () => {
-    if (!userId) return;
-    
-    try {
-      // Use profiles table instead of staff table
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('availability_status, status')
-        .eq('id', userId)
-        .single();
-      
-      if (error) throw error;
-      
-      const state = data.availability_status;
-      setCurrentStatus(state === 'on_break' ? 'break' : state === 'available' ? 'active'
-        : state ? 'inactive' : data.status ?? 'inactive');
-    } catch (error) {
-      console.error('Error fetching staff status:', error);
-      toast({
-        variant: 'destructive',
-        title: t('common.error'),
-        description: t('staff.statusFetchError')
-      });
-    }
-  }, [userId, toast, t]);
-  
-  useEffect(() => {
-    fetchStatus();
-  }, [fetchStatus]);
-  
-  const handleStatusChange = async (newStatus: string) => {
-    if (!user) return;
+  const handleStatusChange = async (newStatus: 'available' | 'unavailable') => {
+    if (!user || saving) return;
+    setSaving(true);
     
     try {
       const { error } = await supabase.rpc('set_my_staff_availability', {
-        p_status: newStatus === 'active' ? 'available' : 'unavailable',
+        p_status: newStatus,
       });
       if (error) throw error;
       
       await queries.invalidateQueries({queryKey:['staff-availability', user.id]});
-      setCurrentStatus(newStatus);
       onStatusChange();
       
       toast({
         title: t('staff.statusUpdated'),
-        description: t('staff.statusUpdatedDescription', { status: newStatus })
+        description: t('staff.statusUpdatedDescription', { status: t('staff.availability.' + newStatus) })
       });
     } catch (error) {
       console.error('Error updating staff status:', error);
@@ -77,41 +51,50 @@ const StaffStatusSection: React.FC<StaffStatusSectionProps> = ({ onStatusChange 
         title: t('common.error'),
         description: t('staff.statusUpdateError')
       });
+    } finally {
+      setSaving(false);
     }
   };
   
+  if (shift.isError) return <div role="alert">
+    <p>{t('staff.statusFetchError')}</p>
+    <Button variant="outline" onClick={() => shift.refetch()}>{t('public.booking.retry')}</Button>
+  </div>;
+  if (!shift.isSuccess) return <p role="status">{t('common.loading')}</p>;
+
   return (
     <div className="bg-white rounded-lg border p-4 mb-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-lg font-medium mb-1">{t('staff.yourStatus')}</h2>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <div className={`h-2 w-2 rounded-full ${
-              currentStatus === 'active' ? 'bg-green-500' : 
-              currentStatus === 'break' ? 'bg-amber-500' : 'bg-gray-400'
+              shift.status === 'available' ? 'bg-green-500' :
+              shift.status === 'on_break' ? 'bg-amber-500' : 'bg-gray-400'
             }`}></div>
-            {currentStatus === 'active' ? t('staff.statusActive') : 
-             currentStatus === 'break' ? t('staff.statusOnBreak') : t('staff.statusInactive')}
+            {t(statusLabel)}
             
           </div>
         </div>
         
         <div className="flex flex-wrap gap-3">
-          {currentStatus !== 'active' && (
+          {shift.status !== 'available' && (
             <Button 
               variant="default" 
               size="sm"
-              onClick={() => handleStatusChange('active')}
+              disabled={saving}
+              onClick={() => handleStatusChange('available')}
             >
               <Activity className="mr-2 h-4 w-4" />
               {t('staff.setActive')}
             </Button>
           )}
           
-          {currentStatus !== 'break' && currentStatus !== 'inactive' && (
+          {shift.status === 'available' && (
             <Button 
               variant="outline" 
               size="sm"
+              disabled={saving}
               onClick={() => setShowBreakDialog(true)}
             >
               <Clock className="mr-2 h-4 w-4" />
@@ -119,11 +102,12 @@ const StaffStatusSection: React.FC<StaffStatusSectionProps> = ({ onStatusChange 
             </Button>
           )}
           
-          {currentStatus !== 'inactive' && (
+          {shift.status !== 'unavailable' && (
             <Button 
               variant="outline" 
               size="sm"
-              onClick={() => handleStatusChange('inactive')}
+              disabled={saving}
+              onClick={() => handleStatusChange('unavailable')}
             >
               <XCircle className="mr-2 h-4 w-4" />
               {t('staff.setInactive')}
@@ -136,11 +120,7 @@ const StaffStatusSection: React.FC<StaffStatusSectionProps> = ({ onStatusChange 
       <StaffBreakDialog
         open={showBreakDialog}
         onOpenChange={setShowBreakDialog}
-        onBreakStatusChange={() => {
-          onStatusChange();
-          // Force a refresh of the status
-          fetchStatus();
-        }}
+        onBreakStatusChange={onStatusChange}
       />
     </div>
   );

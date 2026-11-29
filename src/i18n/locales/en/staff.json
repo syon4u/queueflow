@@ -1,4 +1,11 @@
 {
+  "availability": {
+    "heading": "Staff Status: {{status}}",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "on_break": "On Break",
+    "in_meeting": "In Meeting"
+  },
   "alertsUnavailable": "Notifications could not be loaded.",
   "noAlerts": "No current notifications.",
   "deviceAlerts": "Enable device notifications",

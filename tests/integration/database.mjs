@@ -9,6 +9,8 @@ await withCluster(async ({ pool, ids }) => {
   const signedUp = randomUUID();
   await pool.query('INSERT INTO auth.users VALUES ($1,$2,$3)', [signedUp, 'signup@example.invalid', { role:'admin' }]);
   assert.deepEqual((await pool.query('SELECT role FROM user_roles WHERE user_id=$1', [signedUp])).rows, [{ role:'customer' }]);
+  assert.deepEqual((await pool.query('SELECT status,availability_status FROM profiles WHERE id=$1',[signedUp])).rows,
+    [{status:'active',availability_status:'unavailable'}]);
   console.log('PASS signup assigned customer through database trigger');
   // Each operation leases its own connection and commits as its actual API role.
   async function query(sql, args = [], actor) {
@@ -110,6 +112,14 @@ await withCluster(async ({ pool, ids }) => {
   assert.equal(walk.estimated_wait_minutes, 37);
   await assert.rejects(create(randomUUID(), 'Overflow', ids.short, true), /at capacity/);
   assert.equal((await board()).capacity.current, 2);
+  const offShift = randomUUID();
+  await pool.query("INSERT INTO profiles(id,status) VALUES ($1,'active')",[offShift]);
+  await pool.query("INSERT INTO user_roles VALUES ($1,'staff')",[offShift]);
+  await assert.rejects(staff(first,'call_customer',offShift), /Mark yourself available/);
+  await pool.query('UPDATE profiles SET availability_status = NULL WHERE id=$1',[offShift]);
+  await assert.rejects(staff(first,'call_customer',offShift), /Mark yourself available/);
+  assert.equal((await find(first)).status,'checked_in');
+  console.log('PASS new and legacy unstarted clerk shifts cannot claim the waiting ticket');
   await assert.rejects(staff(first,'call_customer', null), /permission denied/);
   await assert.rejects(staff(first,'call_customer', randomUUID()), /unavailable/);
   await query('set_my_staff_availability($1)', ['on_break'], ids.staff);

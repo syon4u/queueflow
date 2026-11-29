@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright-core';
 import { createServer } from 'vite';
 import { startNativeServices } from './native-services.mjs';
+import { checkPersonalTicketAndShift } from './personal-ticket.mjs';
 import { checkNativeJourney } from './native-journey.mjs';
 import { startAuth, checkAuth } from './local-auth.mjs';
 import { verifyOutage } from './resilience.mjs';
@@ -97,6 +98,14 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       return tab;
     }
     if (native) { await checkNativeJourney({page, origin, pool, ids, inbox:services.inboxUrl}); return; }
+    if (process.argv.includes('--personal-shift')) {
+      const mixedId = randomUUID(), staffId = randomUUID();
+      await pool.query("INSERT INTO profiles(id,status) VALUES ($1,'active'), ($2,'active')",[mixedId,staffId]);
+      await pool.query("INSERT INTO user_roles VALUES ($1,'customer'), ($1,'staff'), ($2,'staff')",[mixedId,staffId]);
+      const mixed = await page('/staff',mixedId), staff = await page('/staff',staffId);
+      await checkPersonalTicketAndShift({mixed,staff,staffId,origin,pool,ids});
+      return;
+    }
     if (process.argv.includes('--outage')) {
       await verifyOutage({ page, pool, ids, sockets, origin }); return;
     }

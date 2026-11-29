@@ -17,7 +17,10 @@ vi.mock('@/integrations/supabase/client', () => ({
       signInWithPassword: vi.fn(),
       signUp: vi.fn(),
     },
-    rpc: vi.fn((name: string) => Promise.resolve({ data: name === 'employee_daily_queue' ? [] : null, error: null })),
+    rpc: vi.fn((name: string) => {
+      const response = Promise.resolve({ data: name === 'employee_daily_queue' ? [] : null, error: null });
+      return Object.assign(response, { abortSignal: () => response });
+    }),
     from: vi.fn(() => {
       const q: Record<string, unknown> = {};
       for (const m of ['select','insert','update','delete','eq','neq','in','order','limit','gte','gt','lte','or','is','ilike','single','maybeSingle','range']) {

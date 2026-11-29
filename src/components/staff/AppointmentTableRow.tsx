@@ -43,10 +43,11 @@ interface Appointment {
 
 interface AppointmentTableRowProps {
   appointment: Appointment;
+  canTakeTicket: boolean;
   onAction?: (action: string, appointmentId: string) => void;
 }
 
-export const AppointmentTableRow = ({ appointment, onAction }: AppointmentTableRowProps) => {
+export const AppointmentTableRow = ({ appointment, canTakeTicket, onAction }: AppointmentTableRowProps) => {
   const { 
     openSurveyModal, 
     closeSurveyModal, 
@@ -152,6 +153,7 @@ export const AppointmentTableRow = ({ appointment, onAction }: AppointmentTableR
               <Button
                 variant="outline"
                 size="sm"
+                disabled={!canTakeTicket}
                 onClick={handleStart}
                 className="text-green-600 border-green-200 hover:bg-green-50"
               >

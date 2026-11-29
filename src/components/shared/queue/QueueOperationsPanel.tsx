@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useQueue } from '@/context/QueueContext';
-import { useAuth } from '@/context/AuthContext';
+import { useMyStaffShift } from '@/hooks/use-staff-availability';
 import { 
   Users, 
   Phone, 
@@ -31,7 +31,7 @@ export const QueueOperationsPanel: React.FC<QueueOperationsPanelProps> = ({
     isLoading,
     stats 
   } = useQueue();
-  const { user } = useAuth();
+  const { canTakeTicket } = useMyStaffShift();
 
   return (
     <div className="space-y-4">
@@ -99,7 +99,7 @@ export const QueueOperationsPanel: React.FC<QueueOperationsPanelProps> = ({
           <div className="flex flex-wrap gap-3">
             <Button 
               onClick={callNextCustomer} 
-              disabled={isLoading || !!currentCustomer || stats.waitingCustomers === 0}
+              disabled={isLoading || !canTakeTicket || !!currentCustomer || stats.waitingCustomers === 0}
               className="bg-blue-600 hover:bg-blue-700 text-white"
             >
               <Phone className="h-4 w-4 mr-2" />

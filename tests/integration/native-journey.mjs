@@ -1,3 +1,4 @@
+import { checkPersonalTicketAndShift } from './personal-ticket.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -12,7 +13,7 @@ async function until(check, message, timeout = 15000) {
   throw Error(message);
 }
 
-async function confirmedAccount({page, origin, inbox, pool}, staff) {
+async function confirmedAccount({page, origin, inbox, pool}, assignment) {
   const email = randomUUID()+'@example.invalid', password = randomUUID();
   const signup = await page('/auth');
   await signup.getByRole('tab',{name:'Sign Up'}).click();
@@ -35,11 +36,14 @@ async function confirmedAccount({page, origin, inbox, pool}, staff) {
   await signup.context().close();
   const {rows:[user]} = await pool.query('SELECT id,email_confirmed_at FROM auth.users WHERE email=$1',[email]);
   assert.ok(user.email_confirmed_at);
-  if (staff) {
+  if (assignment === 'staff') {
     // This journey uses an ordinary clerk. The historical appointment RLS
     // resolves one role, so adding staff to a customer would test a mixed role.
     const assigned = await pool.query("UPDATE user_roles SET role='staff' WHERE user_id=$1 AND role='customer'", [user.id]);
     assert.equal(assigned.rowCount, 1, 'Expected the disposable signup assignment');
+  }
+  if (assignment === 'mixed') {
+    await pool.query("INSERT INTO user_roles(user_id,role) VALUES ($1,'staff')",[user.id]);
   }
   const tab = await page('/auth');
   await tab.locator('#signin-email').fill(email);
@@ -48,7 +52,7 @@ async function confirmedAccount({page, origin, inbox, pool}, staff) {
   await tab.getByRole('button',{name:'Sign In',exact:true}).click();
   assert.ok((await signedIn).ok());
   await tab.waitForURL(url => url.origin===origin && url.pathname!=='/auth');
-  if (staff) {
+  if (assignment === 'staff') {
     await tab.goto(origin+'/staff');
     await tab.getByRole('button',{name:'Call Next Customer'}).waitFor();
     const role = await tab.evaluate(async () => {
@@ -57,16 +61,6 @@ async function confirmedAccount({page, origin, inbox, pool}, staff) {
       return result.error ? null : result.data;
     });
     assert.equal(role,'staff','Historical appointment RLS must resolve the fixture as staff');
-    // Signup sets account status. Record the clerk's own shift explicitly
-    // through the dashboard before asking the database to assign a ticket.
-    for (const name of ['Set Inactive','Set Active']) {
-      const saved = tab.waitForResponse(r=>r.url().endsWith('/rpc/set_my_staff_availability'));
-      await tab.getByRole('button',{name,exact:true}).click();
-      assert.ok((await saved).ok(),'Expected successful self availability update');
-    }
-    const {rows:[profile]}=await pool.query('SELECT status,availability_status FROM profiles WHERE id=$1',[user.id]);
-    assert.deepEqual(profile,{status:'active',availability_status:'available'});
-    console.log('PASS signed-in clerk explicitly started an available shift through the dashboard');
   }
   return {tab, id:user.id};
 }
@@ -97,11 +91,14 @@ async function watch(tab) {
 
 export async function checkNativeJourney(args) {
   const {page, origin, pool, ids, inbox}=args;
-  const staff=await confirmedAccount(args,true);
-  const visitor=await confirmedAccount(args,false);
+  const staff=await confirmedAccount(args,'staff');
+  const visitor=await confirmedAccount(args,'customer');
   const messages = await (await fetch(inbox+'/api/v1/messages')).json();
   assert.equal(messages.total,2);
   console.log('PASS two SMTP confirmations in Mailpit and two password sign-ins through the application');
+  const mixed=await confirmedAccount(args,'mixed');
+  await checkPersonalTicketAndShift({mixed:mixed.tab,staff:staff.tab,staffId:staff.id,origin,pool,ids});
+  await mixed.tab.context().close();
   // The control tightens visibility in this disposable database. A later visible
   // commit on the same subscription is the delivery barrier for the denied one.
   const policy = await pool.query("SELECT format('CREATE POLICY native_control ON public.queue_revisions AS RESTRICTIVE FOR SELECT TO authenticated USING (location_id <> %L::uuid OR auth.uid() = %L::uuid)', $1::uuid,$2::uuid) AS sql",[ids.site,staff.id]);

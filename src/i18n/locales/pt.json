@@ -118,6 +118,21 @@
     "totalWaiting": "Total de clientes em espera"
   },
   "staff": {
+    "availability": {
+      "heading": "Estado da equipe: {{status}}",
+      "available": "Disponível",
+      "unavailable": "Indisponível",
+      "on_break": "Em pausa",
+      "in_meeting": "Em reunião"
+    },
+    "yourStatus": "Seu estado",
+    "statusActive": "Ativo",
+    "statusInactive": "Inativo",
+    "statusOnBreak": "Em pausa",
+    "setActive": "Iniciar turno",
+    "setInactive": "Encerrar turno",
+    "takeBreak": "Fazer uma pausa",
+    "statusFetchError": "Não foi possível carregar o estado do turno.",
     "alertsUnavailable": "Não foi possível carregar as notificações.",
     "noAlerts": "Nenhuma notificação no momento.",
     "deviceAlerts": "Ativar notificações no dispositivo",

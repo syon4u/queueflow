@@ -77,6 +77,7 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
       '20261129182033_staff_self_availability.sql', '20261129183953_scoped_performance_report.sql',
       '20261129185945_manager_report_scope.sql', '20261129192207_staff_appointment_commands.sql',
       '20261129194318_global_service_queue_revisions.sql', '20261129201432_queue_revision_token.sql',
+      '20261129214211_default_off_shift.sql',
     ]) await pool.query(await readMigration(name));
     await pool.query(`CREATE TRIGGER appointment_capacity AFTER INSERT OR UPDATE OR DELETE ON appointments
       FOR EACH ROW EXECUTE FUNCTION public.update_location_capacity()`);

@@ -33,10 +33,10 @@ export const useQueueData = () => {
   const enabled = !!user && ['staff', 'power_user', 'admin'].includes(role || '');
   const { data: appointmentsData, isError, refetch } = useQuery({
     queryKey: ['queue-appointments', user?.id],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error } = await supabase.rpc('employee_daily_queue', {
         p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
+      }).abortSignal(signal);
       if (error) throw error;
       if (!Array.isArray(data)) throw Error('Unexpected employee queue');
       const rows = data as unknown as DailyRow[];

@@ -2,7 +2,6 @@
 import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { QueueProvider } from '@/context/QueueContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute, AdminRoute, StaffRoute, PowerUserRoute } from '@/components/ProtectedRoute';
 import { Toaster } from '@/components/ui/toaster';
@@ -51,7 +50,6 @@ function App() {
       <div className="min-h-screen bg-background">
         <AuthProvider>
           <SessionQueries>
-            <QueueProvider>
               <ErrorBoundary>
               <Suspense fallback={<div className="flex min-h-[40vh] items-center justify-center text-sm text-muted-foreground">Loading…</div>}>
               <Routes>
@@ -131,7 +129,6 @@ function App() {
               </ErrorBoundary>
               <Toaster />
               <Sonner />
-            </QueueProvider>
           </SessionQueries>
         </AuthProvider>
       </div>

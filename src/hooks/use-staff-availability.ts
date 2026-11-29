@@ -7,14 +7,9 @@ import { useAuth } from '@/context/AuthContext';
 
 export type AvailabilityStatus = 'available' | 'unavailable' | 'on_break' | 'in_meeting';
 
-export const useStaffAvailability = () => {
-  const [isUpdating, setIsUpdating] = useState(false);
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
+export function useMyStaffShift() {
   const { user } = useAuth();
-
-  // Get current staff availability status
-  const { data: currentStatus, isLoading } = useQuery({
+  const query = useQuery({
     queryKey: ['staff-availability', user?.id],
     queryFn: async () => {
       if (!user) return null;
@@ -28,8 +23,23 @@ export const useStaffAvailability = () => {
       if (error) throw error;
       return data;
     },
+    retry: false,
     enabled: !!user
   });
+
+  const stored = query.data?.availability_status;
+  const status: AvailabilityStatus = stored === 'available' || stored === 'on_break' || stored === 'in_meeting'
+    ? stored : 'unavailable';
+  return { ...query, status, canTakeTicket: query.isSuccess && status === 'available' };
+}
+
+export const useStaffAvailability = () => {
+  const [isUpdating, setIsUpdating] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+
+  const shift = useMyStaffShift();
 
   const updateAvailability = async (
     status: AvailabilityStatus, 
@@ -75,7 +85,7 @@ export const useStaffAvailability = () => {
     try {
       await attemptUpdate();
       
-      queryClient.invalidateQueries({ queryKey: ['staff-availability'] });
+      await queryClient.invalidateQueries({ queryKey: ['staff-availability', user.id] });
       
       toast({
         title: 'Status Updated',
@@ -120,10 +130,11 @@ export const useStaffAvailability = () => {
   };
 
   return {
-    currentStatus: currentStatus?.availability_status || 'available',
-    unavailableReason: currentStatus?.unavailable_reason,
-    unavailableSince: currentStatus?.unavailable_since,
-    isLoading,
+    currentStatus: shift.status,
+    unavailableReason: shift.data?.unavailable_reason,
+    unavailableSince: shift.data?.unavailable_since,
+    shift,
+    isLoading: shift.isLoading,
     isUpdating,
     updateAvailability,
     getCurrentAssignment

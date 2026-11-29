@@ -69,12 +69,19 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
   ];
 
   const quickActions = [
-    {
+    ...(roles.includes('customer') ? [{
+      label: t('public.lookup.checkQueueStatus'),
+      icon: Search,
+      // Leave the employee query cache and revision subscriptions with this document.
+      onClick: () => window.location.assign(import.meta.env.BASE_URL + 'status'),
+      iconColor: 'text-blue-600'
+    }] : []),
+    ...(roles.includes('admin') ? [{
       label: 'Admin Portal',
       icon: Settings,
       onClick: () => window.location.assign(import.meta.env.BASE_URL + 'admin'),
       iconColor: 'text-blue-600'
-    }
+    }] : [])
   ];
 
   return (
@@ -83,7 +90,7 @@ export const StaffSidebar: React.FC<StaffSidebarProps> = ({
       subtitle="QueueFlow"
       userRole="Staff Member"
       navigationGroups={navigationGroups}
-      quickActions={roles.includes('admin') ? quickActions : []}
+      quickActions={quickActions}
       activeItem={activeSection}
       onItemChange={onSectionChange}
     />

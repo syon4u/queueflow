@@ -1,4 +1,5 @@
 
+import { useMyStaffShift } from '@/hooks/use-staff-availability';
 import React, { useState } from 'react';
 import { Table, TableBody } from '@/components/ui/table';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -21,6 +22,7 @@ const StaffAppointmentTable: React.FC<StaffAppointmentTableProps> = ({
   appointments, 
   onStatusChange 
 }) => {
+  const { canTakeTicket } = useMyStaffShift();
   const { t } = useTranslation();
   const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -81,6 +83,7 @@ const StaffAppointmentTable: React.FC<StaffAppointmentTableProps> = ({
               {appointments.map((appointment) => (
                 <AppointmentTableRow
                   key={appointment.id}
+                  canTakeTicket={canTakeTicket}
                   appointment={appointment}
                   onAction={handleAction}
                 />

@@ -4,7 +4,7 @@ import { DigitalSignageDisplay } from '@/components/signage/DigitalSignageDispla
 import { useAppData } from '@/hooks/useAppData';
 
 const DigitalSignagePage = () => {
-  const { isLoading } = useAppData();
+  const { isLoading } = useAppData({ appointments: false });
 
   if (isLoading) {
     return (

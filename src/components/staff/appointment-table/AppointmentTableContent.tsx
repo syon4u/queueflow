@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useMyStaffShift } from '@/hooks/use-staff-availability';
 import { Table, TableBody } from '@/components/ui/table';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ export const AppointmentTableContent: React.FC<AppointmentTableContentProps> = (
   onAction,
   onCreateAppointment
 }) => {
+  const { canTakeTicket } = useMyStaffShift();
   if (isLoading) {
     return (
       <Card className="shadow-sm border-0 bg-white rounded-xl overflow-hidden">
@@ -72,6 +74,7 @@ export const AppointmentTableContent: React.FC<AppointmentTableContentProps> = (
                 <AppointmentTableRow
                   key={appointment.id}
                   appointment={appointment}
+                  canTakeTicket={canTakeTicket}
                   onAction={onAction}
                 />
               ))}
