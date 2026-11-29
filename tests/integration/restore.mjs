@@ -7,12 +7,14 @@ async function reserve(pool, ids, key) {
   return (await pool.query(sql,[key, ids.long, ids.site])).rows[0].ticket;
 }
 
-await withCluster(async ({ pool, ids }) => {
+async function saveReceipt(pool, ids) {
   const key = randomUUID();
   const ticket = await reserve(pool, ids, key);
   const revision = (await pool.query('SELECT revision FROM queue_revisions WHERE location_id=$1',[ids.site])).rows[0].revision;
   return { key, ticket, revision };
-}, async (pool, ids, { key, ticket, revision }) => {
+}
+
+async function verifyReceipt(pool, ids, { key, ticket, revision }) {
   const client = await pool.connect();
   try {
     await client.query('SET ROLE anon');
@@ -34,5 +36,15 @@ await withCluster(async ({ pool, ids }) => {
   const audit = await pool.query('SELECT action_type FROM staff_actions WHERE resource_id=$1 ORDER BY created_at',[ticket.appointment_id]);
   assert.deepEqual(audit.rows.map(action=>action.action_type),['call_customer','mark_served']);
   assert.ok(BigInt((await pool.query('SELECT revision FROM queue_revisions WHERE location_id=$1',[ids.site])).rows[0].revision)>BigInt(revision));
-  console.log('PASS cold PostgreSQL archive restored into a separate directory, replayed receipt once and served through restored role, audit and revision boundaries');
+}
+
+await withCluster(({pool, ids}) => saveReceipt(pool, ids), verifyReceipt);
+
+await withCluster(async () => undefined, verifyReceipt, async (pool, ids, markPoint) => {
+  const saved = await saveReceipt(pool, ids);
+  await markPoint();
+  await reserve(pool, ids, randomUUID());
+  assert.equal((await pool.query('SELECT count(*) FROM appointments')).rows[0].count,'2');
+  return saved;
 });
+console.log('PASS recovered exactly the saved receipt, excluded the later transaction, and preserved permissions, audit and revisions');

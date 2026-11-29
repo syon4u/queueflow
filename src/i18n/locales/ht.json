@@ -186,7 +186,25 @@
     "serviceMetrics": "Metrik Sèvis",
     "locationMetrics": "Metrik Lokasyon",
     "exportReport": "Ekspòte Rapò",
-    "comingSoon": "Karakteristik sa a ap vini byento"
+    "comingSoon": "Karakteristik sa a ap vini byento",
+    "home": "Akèy",
+    "downloaded": "Rapò a telechaje",
+    "loadError": "Gen done nan rapò a ki pa chaje.",
+    "emptyScope": "Kont ou pa ka wè okenn randevou pou peryòd sa a.",
+    "tabs": {
+      "summary": "Rezime",
+      "staff": "Anplwaye",
+      "services": "Sèvis",
+      "daily": "Chak jou",
+      "features": "Fonksyon"
+    },
+    "periods": {
+      "today": "Jodi a",
+      "yesterday": "Yè",
+      "week": "Semèn",
+      "month": "Mwa",
+      "quarter": "Trimès"
+    }
   },
   "unauthorized": {
     "title": "Aksè San Otorizasyon",

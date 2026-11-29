@@ -1,7 +1,7 @@
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, rm, mkdir } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, mkdir, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:net';
@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export async function freePort() {
   const server = createServer();
@@ -26,7 +27,7 @@ async function archiveDigest(file) {
   return hash.digest('hex');
 }
 
-export async function withCluster(run, verifyRestore) {
+export async function withCluster(run, verifyRestore, advanceToPoint) {
   const dir = await mkdtemp(path.join(tmpdir(), 'queueflow-pg-'));
   const port = await freePort();
   const password = randomBytes(32).toString('hex');
@@ -36,11 +37,21 @@ export async function withCluster(run, verifyRestore) {
     postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories='],
     onLog(line) { if (!started && line.includes('FATAL:')) console.error(line); },
   };
+  if (advanceToPoint) {
+    await mkdir(path.join(dir, 'wal'), {mode:0o700});
+    options.postgresFlags.push('-c', 'archive_mode=on', '-c',
+      'archive_command=test -f "../wal/%f" || (cp "%p" "../wal/%f.tmp" && mv "../wal/%f.tmp" "../wal/%f")');
+  }
+  let idleFailure;
+  function openPool(port) {
+    const connections = new pg.Pool({ host:'127.0.0.1', port, user:'postgres', password, database:'postgres' });
+    // pg-pool resolves end() once it has detached its clients. Their sockets can
+    // still receive the final server shutdown while the pool is ending.
+    connections.on('error', error => { if (!connections.ending) idleFailure ??= error; });
+    return connections;
+  }
   let cluster = new EmbeddedPostgres(options);
-  let pool = new pg.Pool({ host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres' });
-  pool.on('error', error => {
-    if (!pool.ending) throw new Error(error.message);
-  });
+  let pool = openPool(port);
   let started = false;
   try {
     await cluster.initialise();
@@ -56,7 +67,7 @@ export async function withCluster(run, verifyRestore) {
       '20260906195000_staff_actions_grants.sql', '20261129143558_atomic_queue_operations.sql',
       '20261129170309_queue_refresh_signals.sql', '20261129170813_customer_signup_default.sql',
       '20261129173725_verified_sms_commands.sql', '20261129175520_current_account_roles.sql',
-      '20261129182033_staff_self_availability.sql',
+      '20261129182033_staff_self_availability.sql', '20261129183953_scoped_performance_report.sql',
     ]) await pool.query(await readMigration(name));
     await pool.query(`CREATE TRIGGER appointment_capacity AFTER INSERT OR UPDATE OR DELETE ON appointments
       FOR EACH ROW EXECUTE FUNCTION public.update_location_capacity()`);
@@ -71,7 +82,7 @@ export async function withCluster(run, verifyRestore) {
     }
     const apiPassword = randomBytes(32).toString('hex');
     await pool.query(`ALTER ROLE authenticator PASSWORD '${apiPassword}'`);
-    const evidence = await run({ pool, ids, apiUri: `postgres://authenticator:${apiPassword}@127.0.0.1:${port}/postgres` });
+    let evidence = await run({ pool, ids, apiUri: `postgres://authenticator:${apiPassword}@127.0.0.1:${port}/postgres` });
     if (verifyRestore) {
       await pool.end();
       await cluster.stop();
@@ -79,22 +90,54 @@ export async function withCluster(run, verifyRestore) {
       const archive = path.join(dir, 'synthetic-pg17.tar');
       await execute('tar', ['-cf', archive, '-C', options.databaseDir, '.']);
       const digest = await archiveDigest(archive);
+      if (advanceToPoint) {
+        // Restart the original cold snapshot and archive work committed after it.
+        await cluster.start();
+        started = true;
+        pool = openPool(port);
+        const markPoint = () => pool.query("SELECT pg_create_restore_point('queueflow_receipt')");
+        evidence = await advanceToPoint(pool, ids, markPoint);
+        const { rows: [{ segment }] } = await pool.query('SELECT pg_walfile_name(pg_current_wal_lsn()) AS segment');
+        await pool.query('SELECT pg_switch_wal()');
+        const archived = path.join(dir, 'wal', segment);
+        for (let attempt = 0; attempt < 200; attempt++) {
+          if (await stat(archived).then(file => file.isFile(), () => false)) break;
+          await delay(100);
+        }
+        if (!(await stat(archived)).size) throw Error('WAL segment missing from local archive');
+        await pool.end();
+        await cluster.stop();
+        started = false;
+      }
+
+      const restoreStarted = Date.now();
       const restoreDir = path.join(dir, 'restored');
       await mkdir(restoreDir, { mode: 0o700 });
+      if (await archiveDigest(archive) !== digest) throw Error('Backup digest mismatch');
       await execute('tar', ['-xpf', archive, '-C', restoreDir]);
-      if (await archiveDigest(archive) !== digest) throw Error('Backup changed during restore');
       const restoredPort = await freePort();
-      cluster = new EmbeddedPostgres({ ...options, port: restoredPort, databaseDir: restoreDir });
+      const flags = ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories='];
+      if (advanceToPoint) {
+        await writeFile(path.join(restoreDir, 'recovery.signal'), '');
+        flags.push('-c', 'restore_command=cp "../wal/%f" "%p"', '-c', 'recovery_target_name=queueflow_receipt',
+          '-c', 'recovery_target_action=promote');
+      }
+      cluster = new EmbeddedPostgres({ ...options, port: restoredPort, databaseDir: restoreDir, postgresFlags: flags });
       await cluster.start();
       started = true;
-      pool = new pg.Pool({ host: '127.0.0.1', port: restoredPort, user: 'postgres', password, database: 'postgres' });
+      pool = openPool(restoredPort);
+      if ((await pool.query('SELECT pg_is_in_recovery() AS recovering')).rows[0].recovering) {
+        throw Error('Restored instance must accept writes before verification');
+      }
       const directory = await pool.query('SHOW data_directory');
       if (directory.rows[0].data_directory !== restoreDir) throw Error('Unexpected restore target');
       await verifyRestore(pool, ids, evidence);
+      console.log('PASS', advanceToPoint ? 'named-point WAL restore' : 'cold restore', Date.now() - restoreStarted + 'ms to verified write');
     }
   } finally {
     if (!pool.ending) await pool.end();
     if (started) await cluster.stop();
     await rm(dir, { recursive: true, force: true });
   }
+  if (idleFailure) throw idleFailure;
 }

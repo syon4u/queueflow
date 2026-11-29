@@ -16,7 +16,7 @@ const PerformanceHeader: React.FC<PerformanceHeaderProps> = ({
   
   return (
     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-      <h2 className="text-2xl font-bold">Performance Reports</h2>
+      <h2 className="text-2xl font-bold">{t('performance.reports')}</h2>
       
       <div className="flex items-center gap-3">
         {/* Time period selector */}
@@ -24,14 +24,15 @@ const PerformanceHeader: React.FC<PerformanceHeaderProps> = ({
           {TIME_PERIODS.map((period) => (
             <button
               key={period.value}
+              aria-pressed={timeRange === period.value}
               className={`px-3 py-1 rounded-md transition-colors ${
                 timeRange === period.value
-                  ? 'bg-white text-primary-foreground shadow-sm'
+                  ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
               }`}
               onClick={() => setTimeRange(period.value)}
             >
-              {period.label}
+              {t('performance.periods.' + period.value)}
             </button>
           ))}
         </div>
@@ -44,7 +45,7 @@ const PerformanceHeader: React.FC<PerformanceHeaderProps> = ({
           disabled={isLoading}
         >
           <ArrowDownToLine size={16} />
-          <span className="hidden sm:inline">{t('performance.exportReport')}</span>
+          <span className="sr-only sm:not-sr-only">{t('performance.exportReport')}</span>
         </Button>
       </div>
     </div>

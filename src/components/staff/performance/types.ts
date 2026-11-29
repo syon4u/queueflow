@@ -12,6 +12,7 @@ export interface ServiceMetric {
   service_id: string;
   service_name: string;
   appointments_count: number;
+  wait_samples: number;
   average_wait_time: number;
 }
 

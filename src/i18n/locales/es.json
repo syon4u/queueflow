@@ -186,7 +186,25 @@
     "serviceMetrics": "Métricas de Servicios",
     "locationMetrics": "Métricas de Ubicaciones",
     "exportReport": "Exportar Informe",
-    "comingSoon": "Esta función estará disponible pronto"
+    "comingSoon": "Esta función estará disponible pronto",
+    "home": "Inicio",
+    "downloaded": "Informe descargado",
+    "loadError": "No se pudieron cargar los datos del informe.",
+    "emptyScope": "Su cuenta no tiene citas visibles en este período.",
+    "tabs": {
+      "summary": "Resumen",
+      "staff": "Personal",
+      "services": "Servicios",
+      "daily": "Por día",
+      "features": "Funciones"
+    },
+    "periods": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "week": "Semana",
+      "month": "Mes",
+      "quarter": "Trimestre"
+    }
   },
   "unauthorized": {
     "title": "Acceso No Autorizado",

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
+import { seedReport, checkReport } from './reports.mjs';
 import { checkAccounts } from './accounts.mjs';
 import { scan, issues, focusError, checkTicket, checkLocalizedStatus } from './accessibility.mjs';
 import { queueSockets } from './realtime.mjs';
@@ -392,6 +393,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
         assert.equal((await pool.query('SELECT count(*) FROM user_roles WHERE user_id=$1',[directoryActor])).rows[0].count, '2');
         console.log('PASS directory shows both roles once, preserves assignments on', allowed ? 'allowed name edit' : 'denied name edit');
       }
+      await seedReport(staff, pool, ids);
       for (const [roles, route, expected] of [
         [['customer'], '/staff', '/'], [['manager'], '/admin', '/performance-report'],
         [['power_user'], '/admin', '/power-user'], [['staff','power_user'], '/power-user', '/power-user'],
@@ -425,8 +427,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
           assert.deepEqual(saved.rows, [{first_name:'Gamma', notes:'Synthetic signed-in booking.'}]);
           console.log('PASS combined-role profile and protected New Appointment quick action stored customer details and returned receipt');
         }
-        if (expected === '/performance-report') await tab.getByRole('heading', {name:'Performance Reports'}).first().waitFor();
+        if (expected === '/performance-report') await checkReport(tab, false);
         if (expected === '/admin') {
+          const report = await page('/performance-report', actor);
+          await checkReport(report, true);
+          await report.context().close();
           await checkAccounts({tab,origin,api,pool,actor,staffId:ids.staff,token});
           await tab.getByRole('button', {name:'SMS Commands', exact:true}).first().click();
           await tab.locator('#sms-test-message').fill('CANCEL');

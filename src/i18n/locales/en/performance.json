@@ -1,7 +1,24 @@
-
 {
   "dashboardTitle": "Performance Dashboard",
   "dashboardDescription": "View key performance indicators for staff and services.",
   "reports": "Performance Reports",
-  "exportReport": "Export Report"
+  "exportReport": "Export Report",
+  "home": "Home",
+  "downloaded": "Report downloaded",
+  "loadError": "Some report data could not be loaded.",
+  "emptyScope": "No appointments are visible to your account for this period.",
+  "tabs": {
+    "summary": "Summary",
+    "staff": "Staff",
+    "services": "Services",
+    "daily": "Daily",
+    "features": "Features"
+  },
+  "periods": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "week": "Week",
+    "month": "Month",
+    "quarter": "Quarter"
+  }
 }

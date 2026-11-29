@@ -9,10 +9,10 @@ const SummaryMetrics: React.FC<SummaryMetricsProps> = ({ dailyMetrics, serviceMe
   const totalAppointments = Array.isArray(dailyMetrics) ? 
     dailyMetrics.reduce((sum, day) => sum + day.appointments, 0) : 0;
   
-  // Calculate average wait time
-  const averageWaitTime = Array.isArray(serviceMetrics) && serviceMetrics.length > 0 ?
-    (serviceMetrics.reduce((sum, service) => sum + service.average_wait_time, 0) / serviceMetrics.length).toFixed(1) : "0";
-  
+  const waitSamples = (serviceMetrics ?? []).reduce((count, service) => count + service.wait_samples, 0);
+  const totalWait = (serviceMetrics ?? []).reduce((sum, service) => sum + service.average_wait_time * service.wait_samples, 0);
+  const averageWaitTime = waitSamples ? (totalWait / waitSamples).toFixed(1) : '—';
+
   // Completed / no-shows come from the direct appointments query (useDailyMetrics)
   // using the shared definitions in src/lib/dateRanges.ts, so the totals here
   // agree with the per-staff numbers (src/lib/staffMetrics.ts) on the Staff tab.

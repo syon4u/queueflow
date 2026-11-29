@@ -186,7 +186,25 @@
     "serviceMetrics": "Métricas de Serviço",
     "locationMetrics": "Métricas de Localização",
     "exportReport": "Exportar Relatório",
-    "comingSoon": "Este recurso estará disponível em breve"
+    "comingSoon": "Este recurso estará disponível em breve",
+    "home": "Início",
+    "downloaded": "Relatório baixado",
+    "loadError": "Não foi possível carregar os dados do relatório.",
+    "emptyScope": "Sua conta não tem agendamentos visíveis neste período.",
+    "tabs": {
+      "summary": "Resumo",
+      "staff": "Equipe",
+      "services": "Serviços",
+      "daily": "Por dia",
+      "features": "Recursos"
+    },
+    "periods": {
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "week": "Semana",
+      "month": "Mês",
+      "quarter": "Trimestre"
+    }
   },
   "unauthorized": {
     "title": "Acesso Não Autorizado",

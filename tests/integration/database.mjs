@@ -22,6 +22,11 @@ await withCluster(async ({ pool, ids }) => {
       throw error;
     } finally { db.release(); }
   }
+  const reportArgs = ['2030-01-01T00:00:00Z','2031-01-01T00:00:00Z','America/New_York',ids.site];
+  const report = 'performance_report($1,$2,$3,$4)';
+  await assert.rejects(query(report, reportArgs), /permission denied/);
+  await assert.rejects(query(report, reportArgs, signedUp), /Employee assignment required/);
+  assert.deepEqual(await query(report,[...reportArgs.slice(0,3),randomUUID()],ids.staff),{staff:[], services:[], daily:[]});
   const dual = randomUUID();
   await pool.query('INSERT INTO profiles(id) VALUES ($1)', [dual]);
   await pool.query("INSERT INTO user_roles VALUES ($1,'staff'), ($1,'manager')",[dual]);
