@@ -9,7 +9,7 @@ import { freePort } from './cluster.mjs';
 
 // The release binary and its migrations are installed together. The child gets
 // an explicit environment with no inherited provider, SMTP or hosted credentials.
-export async function startAuth({pool, apiUri, origin, secret}) {
+export async function startAuth({pool, apiUri, origin, secret, smtpPort}) {
   const bin = resolve(process.env.GOTRUE_BIN || '');
   assert.ok(process.env.GOTRUE_BIN, 'Set GOTRUE_BIN to the pinned local Auth binary');
   const port = await freePort();
@@ -34,14 +34,20 @@ export async function startAuth({pool, apiUri, origin, secret}) {
     $$ SECURITY DEFINER SET search_path='';
     REVOKE ALL ON FUNCTION auth.capture_fixture_link(jsonb) FROM PUBLIC;
     GRANT EXECUTE ON FUNCTION auth.capture_fixture_link(jsonb) TO supabase_auth_admin;`);
+  if (smtpPort !== undefined) assert.ok(Number.isInteger(smtpPort) && smtpPort > 0 && smtpPort < 65536);
+  const mail = smtpPort ? {
+    GOTRUE_SMTP_HOST:'127.0.0.1', GOTRUE_SMTP_PORT:String(smtpPort),
+    GOTRUE_SMTP_ADMIN_EMAIL:'queueflow@example.invalid', GOTRUE_MAILER_URLPATHS_CONFIRMATION:'/auth/v1/verify',
+  } : {
+    GOTRUE_HOOK_SEND_EMAIL_ENABLED:'true', GOTRUE_HOOK_SEND_EMAIL_URI:'pg-functions://postgres/auth/capture_fixture_link',
+  };
   const proc = spawn(bin, [], {cwd:dirname(bin), env:{
     DATABASE_URL:db.href, DB_NAMESPACE:'auth', GOTRUE_DB_DRIVER:'postgres',
     PORT:String(port), GOTRUE_API_HOST:'127.0.0.1', API_EXTERNAL_URL:origin+'/auth/v1',
     GOTRUE_SITE_URL:origin, GOTRUE_URI_ALLOW_LIST:origin+'/auth,'+origin+'/reset-password',
     GOTRUE_JWT_SECRET:secret, GOTRUE_JWT_AUD:'authenticated', GOTRUE_JWT_ADMIN_ROLES:'service_role',
     GOTRUE_JWT_DEFAULT_GROUP_NAME:'authenticated', GOTRUE_EXTERNAL_EMAIL_ENABLED:'true',
-    GOTRUE_MAILER_AUTOCONFIRM:'false', GOTRUE_SMTP_MAX_FREQUENCY:'0s',
-    GOTRUE_HOOK_SEND_EMAIL_ENABLED:'true', GOTRUE_HOOK_SEND_EMAIL_URI:'pg-functions://postgres/auth/capture_fixture_link',
+    GOTRUE_MAILER_AUTOCONFIRM:'false', GOTRUE_SMTP_MAX_FREQUENCY:'0s', ...mail,
   }, stdio:['ignore','pipe','pipe']});
   let problem;
   proc.on('error', e => { problem = e.code; });

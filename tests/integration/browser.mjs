@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, firefox } from 'playwright-core';
 import { createServer } from 'vite';
+import { startNativeServices } from './native-services.mjs';
+import { checkNativeJourney } from './native-journey.mjs';
 import { startAuth, checkAuth } from './local-auth.mjs';
 import { verifyOutage } from './resilience.mjs';
 import { checkQueueLoad } from './load.mjs';
@@ -37,9 +39,10 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     stdio: 'ignore',
   });
   const connected = !process.argv.includes('--polling');
-  const sockets = await queueSockets(pool, origin, connected);
-  console.log(connected ? 'Local connected protocol fixture' : 'Polling fallback with sockets blocked');
-  let server, browser, auth, startupError;
+  const native = process.argv.includes('--native');
+  const sockets = native ? null : await queueSockets(pool, origin, connected);
+  console.log(native ? 'Native loopback Realtime and Auth' : connected ? 'Local connected protocol fixture' : 'Polling fallback with sockets blocked');
+  let server, browser, auth, services, startupError;
   rest.on('error', error => { startupError = error; });
   try {
     for (let i = 0; i < 60; i++) {
@@ -49,13 +52,15 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await delay(200);
     }
     assert.ok((await fetch(api + '/locations')).ok);
-    if (process.argv.includes('--auth')) auth = await startAuth({pool, apiUri, origin, secret});
+    if (native) services = await startNativeServices({pool, secret});
+    if (native || process.argv.includes('--auth')) auth = await startAuth({pool, apiUri, origin, secret, smtpPort:services?.smtp});
     server = await createServer({
       root: fileURLToPath(new URL('../../', import.meta.url)), mode: 'test', logLevel: 'error',
       define: { 'import.meta.env.VITE_QUEUEFLOW_TARGET': JSON.stringify('local'), 'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(origin),
         'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(token({ role: 'anon' })) },
       server: { host: '127.0.0.1', port: uiPort, strictPort: true, hmr: false,
-        proxy: { ...(auth && {'/auth/v1': {target:auth.url, rewrite:p => p.replace(/^\/auth\/v1/, '')}}), '/rest/v1': { target: api, rewrite: p => p.replace(/^\/rest\/v1/, '') } } },
+        proxy: { ...(native && {'/realtime/v1': {target:services.url, ws:true, headers:{host:'realtime-dev.localhost'},
+          rewrite:p => p.replace(/^\/realtime\/v1/, '/socket')}}), ...(auth && {'/auth/v1': {target:auth.url, rewrite:p => p.replace(/^\/auth\/v1/, '')}}), '/rest/v1': { target: api, rewrite: p => p.replace(/^\/rest\/v1/, '') } } },
     });
     await server.listen();
     const engine = process.argv.includes('--firefox') ? firefox : chromium;
@@ -63,7 +68,14 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     console.log('Browser', engine.name(), browser.version());
     async function page(route, actor, timezoneId, viewport) {
       const context = await browser.newContext({ serviceWorkers: 'block', timezoneId, viewport });
-      await sockets.attach(context);
+      if (native) {
+        assert.equal(actor, undefined, 'Native sessions must come from Auth');
+        await context.routeWebSocket('**/*', route => {
+          const url = new URL(route.url());
+          if (url.protocol === 'ws:' && url.host === new URL(origin).host && url.pathname === '/realtime/v1/websocket') route.connectToServer();
+          else route.close();
+        });
+      } else await sockets.attach(context);
       await context.route('**/*', r => {
         const url = new URL(r.request().url());
         return url.origin === origin && !url.pathname.startsWith('/functions/v1/') ? r.continue() : r.abort();
@@ -84,6 +96,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await tab.goto(origin + route);
       return tab;
     }
+    if (native) { await checkNativeJourney({page, origin, pool, ids, inbox:services.inboxUrl}); return; }
     if (process.argv.includes('--outage')) {
       await verifyOutage({ page, pool, ids, sockets, origin }); return;
     }
@@ -496,7 +509,8 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     await browser?.close();
     await server?.close();
     await auth?.close();
-    await sockets.close();
+    await services?.close();
+    await sockets?.close();
     if (rest.pid && rest.exitCode === null && rest.signalCode === null) {
       const stopped = new Promise(resolve => rest.once('close', resolve));
       rest.kill();

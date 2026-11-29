@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -77,3 +79,13 @@ jobs:
           VITE_QUEUEFLOW_TARGET: local
       - name: Test built service worker and offline recovery
         run: node tests/integration/pwa.mjs
+      - name: Test native loopback Auth and Realtime on PostgreSQL 15
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/queueflow-overhaul'
+        timeout-minutes: 5
+        run: |
+          python3 tests/integration/install-native.py "$RUNNER_TEMP/queueflow-native"
+          mkdir -m 700 "$RUNNER_TEMP/queueflow-native-home"
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP/queueflow-native-home" TMPDIR="$RUNNER_TEMP" LANG=C.UTF-8 \
+            PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" QUEUEFLOW_TEST_PG_MAJOR=15 \
+            QUEUEFLOW_NATIVE_TOOLS="$RUNNER_TEMP/queueflow-native" POSTGREST_BIN="$RUNNER_TEMP/postgrest" \
+            GOTRUE_BIN="$RUNNER_TEMP/queueflow-auth/auth" node tests/integration/browser.mjs --native
