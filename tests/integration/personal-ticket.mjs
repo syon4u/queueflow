@@ -97,7 +97,7 @@ export async function checkPersonalTicketAndShift({mixed, staff, staffId, origin
   mixed.off('request',track);
   const allowed = new Set(['locations','services','customer_location_services','rpc/current_account_roles',
     'rpc/public_find_appointment','rpc/public_list_appointments','rpc/public_check_in','rpc/public_create_appointment_once',
-    'rpc/public_cancel_appointment','rpc/queue_revision_token']);
+    'rpc/scheduled_arrival_receipt','rpc/public_cancel_appointment','rpc/queue_revision_token']);
   assert.deepEqual([...paths].filter(([path])=>!allowed.has(path)),[]);
   assert.equal((await pool.query('SELECT status FROM appointments WHERE id=$1',[other.appointment_id])).rows[0].status,'scheduled');
   assert.equal((await pool.query('SELECT status FROM appointments WHERE id=$1',[own.appointment_id])).rows[0].status,'cancelled');

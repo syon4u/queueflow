@@ -10,14 +10,13 @@ import { Link } from 'react-router-dom';
 import { useAppointmentLookup } from '@/hooks/customer/useAppointmentLookup';
 import { useToast } from '@/hooks/use-toast';
 import PageLayout from '@/components/layout/PageLayout';
-import QRCode from 'qrcode';
+import { ScheduledArrivalQr } from '@/components/customer/ScheduledArrivalQr';
 
 const AppointmentLookupPage: React.FC = () => {
   const [lookupMethod, setLookupMethod] = useState<'confirmation' | 'details'>('confirmation');
   const [confirmationNumber, setConfirmationNumber] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
-  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const confirmationInputRef = useRef<HTMLInputElement>(null);
   const lastNameInputRef = useRef<HTMLInputElement>(null);
 
@@ -65,21 +64,6 @@ const AppointmentLookupPage: React.FC = () => {
       }
     }
   };
-
-  const generateQRCode = async (appointmentNumber: string) => {
-    try {
-      const url = await QRCode.toDataURL(appointmentNumber);
-      setQrCodeUrl(url);
-    } catch (error) {
-      console.error('Error generating QR code:', error);
-    }
-  };
-
-  React.useEffect(() => {
-    if (appointment?.confirmation_number) {
-      generateQRCode(appointment.confirmation_number);
-    }
-  }, [appointment]);
 
   const getStatusColor = (status: string) => {
     switch (status?.toLowerCase()) {
@@ -216,12 +200,7 @@ const AppointmentLookupPage: React.FC = () => {
                         {t(`public.statusLabels.${appointment.status}`, appointment.status.charAt(0).toUpperCase() + appointment.status.slice(1).replace(/_/g, ' '))}
                       </Badge>
                     </div>
-                    {qrCodeUrl && (
-                      <div className="text-center">
-                        <img src={qrCodeUrl} alt={t('public.lookup.qrCode')} className="w-16 h-16 mx-auto" />
-                        <p className="text-xs text-gray-500 mt-1">{t('public.lookup.qrCode')}</p>
-                      </div>
-                    )}
+                    {appointment.status === 'scheduled' && <ScheduledArrivalQr appointmentId={appointment.id} />}
                   </div>
 
                   {/* Appointment Details */}

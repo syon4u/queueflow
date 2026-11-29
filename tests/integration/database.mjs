@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { verifyCatalogPreflight } from './catalog-preflight.mjs';
 import { verifyPublication } from './publication.mjs';
+import { verifyKioskReceipts } from './arrival-db.mjs';
 import { verifyStaffCommands } from './staff-commands.mjs';
 import { withCluster } from './cluster.mjs';
 
@@ -218,6 +219,7 @@ await withCluster(async ({ pool, ids }) => {
   await verifyStaffCommands({pool,ids,query});
   await verifyPublication(pool);
   await verifyCatalogPreflight(pool);
+  await verifyKioskReceipts({pool,query,ids});
   console.log('PASS SMS role isolation, unique appointment match, simultaneous redelivery and cancellation replay across bookings');
 
 });

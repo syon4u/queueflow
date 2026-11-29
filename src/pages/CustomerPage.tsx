@@ -11,14 +11,14 @@ import { CustomerAppointmentData } from '@/hooks/customer/useSimpleAppointmentFo
 const CustomerPage = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const [confirmationCode, setConfirmationCode] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{ appointment_id: string; confirmation_code: string } | null>(null);
   const { createAppointment, errorMessage } = useCustomerAppointmentFlow();
 
   /** Returns true only when the booking was actually created. */
   const handleAppointmentSubmit = async (customerData: CustomerAppointmentData): Promise<boolean> => {
     const result = await createAppointment(customerData);
     if (result) {
-      setConfirmationCode(result);
+      setReceipt({ appointment_id: result.appointment_id, confirmation_code: result.confirmation_code });
       return true;
     }
     return false;
@@ -26,7 +26,7 @@ const CustomerPage = () => {
 
   const handleConfirmationClose = (open: boolean) => {
     if (!open) {
-      setConfirmationCode(null);
+      setReceipt(null);
       navigate('/');
     }
   };
@@ -44,11 +44,12 @@ const CustomerPage = () => {
         </div>
       </div>
 
-      {confirmationCode && (
+      {receipt && (
         <AppointmentConfirmationDialog
           open={true}
           onOpenChange={handleConfirmationClose}
-          confirmationCode={confirmationCode}
+          confirmationCode={receipt.confirmation_code}
+          appointmentId={receipt.appointment_id}
         />
       )}
     </PageLayout>

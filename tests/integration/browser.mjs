@@ -11,6 +11,7 @@ import { checkNativeJourney } from './native-journey.mjs';
 import { startAuth, checkAuth } from './local-auth.mjs';
 import { verifyOutage } from './resilience.mjs';
 import { checkQueueLoad } from './load.mjs';
+import { checkKioskArrival } from './arrival-browser.mjs';
 import { checkStaffTable } from './staff-table.mjs';
 import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
@@ -98,6 +99,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       return tab;
     }
     if (native) { await checkNativeJourney({page, origin, pool, ids, inbox:services.inboxUrl}); return; }
+    if (process.argv.includes('--arrivals')) { await checkKioskArrival({page,pool,ids,origin}); return; }
     if (process.argv.includes('--personal-shift')) {
       const mixedId = randomUUID(), staffId = randomUUID();
       await pool.query("INSERT INTO profiles(id,status) VALUES ($1,'active'), ($2,'active')",[mixedId,staffId]);

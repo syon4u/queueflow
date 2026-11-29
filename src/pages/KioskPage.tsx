@@ -1,6 +1,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ArrivalForm, ArrivalTicket } from '@/components/kiosk/KioskScheduledArrival';
+import { arriveAtKiosk, type KioskArrival } from '@/lib/publicQueue';
 import { KioskHeader } from '@/components/kiosk/KioskHeader';
 import { KioskServiceSelector } from '@/components/kiosk/KioskServiceSelector';
 import { KioskLocationSelector } from '@/components/kiosk/KioskLocationSelector';
@@ -10,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { useBookingRequest } from '@/hooks/useBookingRequest';
 import { useAppData } from '@/hooks/useAppData';
 
-export type KioskStep = 'location' | 'service' | 'customer' | 'ticket';
+export type KioskStep = 'location' | 'service' | 'customer' | 'ticket' | 'arrival' | 'arrived';
 
 interface KioskState {
   step: KioskStep;
@@ -24,6 +26,7 @@ interface KioskState {
   } | null;
   appointmentId: string | null;
   confirmationCode?: string;
+  arrival?: KioskArrival;
 }
 
 const KioskPage = () => {
@@ -45,6 +48,10 @@ const KioskPage = () => {
   const showCatalogError = catalogStep && !!catalogError;
   const stepPanel = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (kioskState.step === 'arrival') {
+      stepPanel.current?.querySelector('input')?.focus();
+      return;
+    }
     const heading = stepPanel.current?.querySelector<HTMLElement>('h2,h3');
     if (heading) {
       heading.tabIndex = -1;
@@ -119,6 +126,22 @@ const KioskPage = () => {
     }
   };
 
+  const handleArrival = async (receipt: string) => {
+    if (requestInFlight.current || !kioskState.selectedLocation) return;
+    requestInFlight.current = true;
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const arrival = await arriveAtKiosk(kioskState.selectedLocation, receipt);
+      setKioskState(prev => ({ ...prev, arrival, step: 'arrived' }));
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : t('public.kiosk.arrival.noMatch'));
+    } finally {
+      requestInFlight.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
   const handleStartOver = () => {
     if (requestInFlight.current) return;
     bookingRequest.reset();
@@ -167,13 +190,25 @@ const KioskPage = () => {
           )}
           
           {!showCatalogError && kioskState.step === 'service' && (
-            <KioskServiceSelector
-              services={availableServices}
-              onServiceSelect={handleServiceSelect}
-              onBack={() => setKioskState(prev => ({ ...prev, step: 'location' }))}
-            />
+            <div className="space-y-4">
+              <Button onClick={() => setKioskState(prev => ({ ...prev, step: 'arrival' }))}>
+                {t('public.kiosk.arrival.action')}
+              </Button>
+              <KioskServiceSelector
+                services={availableServices}
+                onServiceSelect={handleServiceSelect}
+                onBack={() => setKioskState(prev => ({ ...prev, step: 'location' }))}
+              />
+            </div>
           )}
           
+          {kioskState.step === 'arrival' && <ArrivalForm
+            office={locations.find(location => location.id === kioskState.selectedLocation)?.name ?? ''}
+            busy={isSubmitting} error={submitError} onSubmit={handleArrival}
+          />}
+          {kioskState.step === 'arrived' && kioskState.arrival && (
+            <ArrivalTicket ticket={kioskState.arrival} onStartOver={handleStartOver} />
+          )}
           {kioskState.step === 'customer' && (
             <KioskCustomerForm
               submitError={submitError}

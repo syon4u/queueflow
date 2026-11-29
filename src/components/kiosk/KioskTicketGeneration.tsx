@@ -1,3 +1,4 @@
+import { useTicketReset } from './useTicketReset';
 import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
@@ -32,14 +33,8 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
-  const [deadline, setDeadline] = useState(() => Date.now() + 30000);
-  const [countdown, setCountdown] = useState(30);
-  const [extensions, setExtensions] = useState(0);
+  const { countdown, extensions, extendTime, requestMoreTime } = useTicketReset(onStartOver);
   const [printFailed, setPrintFailed] = useState(false);
-  const extendTime = () => {
-    setCountdown(30);
-    setDeadline(Date.now() + 30000);
-  };
 
   // Generate QR code
   useEffect(() => {
@@ -59,12 +54,6 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
 
     generateQRCode();
   }, [appointmentId]);
-
-  useEffect(() => {
-    const refresh = setInterval(() => setCountdown(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))), 1000);
-    const reset = setTimeout(onStartOver, Math.max(0, deadline - Date.now()));
-    return () => { clearInterval(refresh); clearTimeout(reset); };
-  }, [deadline, onStartOver]);
 
   // Appointment details + live queue position (one public RPC, refreshed while the ticket is shown)
   const { data: appointment, isError, refetch } = useQuery({
@@ -247,7 +236,7 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
           {t('public.kiosk.ticket.print')}
         </Button>
         
-        <Button variant="outline" onClick={() => { extendTime(); setExtensions(count => count + 1); }}>
+        <Button variant="outline" onClick={requestMoreTime}>
           {t('public.kiosk.ticket.moreTime')}
         </Button>
         <Button

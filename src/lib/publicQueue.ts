@@ -23,7 +23,7 @@ export interface PublicAppointment {
   appointment_id: string;
   /** APT-XXXXXXXX — what the customer is told to keep. */
   confirmation_code: string;
-  /** CUST-XXXXXXXX — the customer record's code, also accepted everywhere. */
+  /** CUST-XXXXXXXX — accepted by the customer lookup and remote flows. */
   customer_confirmation: string | null;
   /** Last 8 chars of the appointment id; matches what staff boards show. */
   ticket_number: string;
@@ -209,6 +209,27 @@ export async function checkInPublicAppointment(appointmentId: string, code?: str
   });
   if (error) throw new Error(friendly(error.message));
   if (!data) throw new Error(msg('public.errors.checkInFailed', 'Check-in failed. Please see a staff member.'));
+  return data;
+}
+
+export interface KioskArrival {
+  ticket_number: string;
+  status: 'checked_in' | 'in_progress';
+  position: number | null;
+}
+
+export async function scheduledArrivalReceipt(appointmentId: string) {
+  const { data, error } = await rpc<string>('scheduled_arrival_receipt', { p_appointment_id: appointmentId });
+  if (error || !data) throw new Error(msg('public.kiosk.arrival.qrFailed', 'Use your confirmation code at the kiosk.'));
+  return data;
+}
+
+export async function arriveAtKiosk(locationId: string, receipt: string): Promise<KioskArrival> {
+  const { data, error } = await rpc<KioskArrival>('kiosk_check_in', { p_location_id: locationId, p_receipt: receipt.trim() });
+  if (error && error.message !== 'Arrival receipt unavailable at this office') throw new Error(friendly(error.message));
+  if (error || !data) {
+    throw new Error(msg('public.kiosk.arrival.noMatch', 'Check the office and your appointment confirmation.'));
+  }
   return data;
 }
 

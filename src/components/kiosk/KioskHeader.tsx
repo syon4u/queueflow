@@ -18,6 +18,8 @@ export const KioskHeader: React.FC<KioskHeaderProps> = ({ currentStep, onStartOv
       case 'location': return t('public.kiosk.steps.location');
       case 'service': return t('public.kiosk.steps.service');
       case 'customer': return t('public.kiosk.steps.customer');
+      case 'arrival': return t('public.kiosk.arrival.action');
+      case 'arrived': return t('public.kiosk.ticket.header');
       case 'ticket': return t('public.kiosk.steps.ticket');
       default: return t('public.kiosk.title');
     }
@@ -27,7 +29,9 @@ export const KioskHeader: React.FC<KioskHeaderProps> = ({ currentStep, onStartOv
     switch (step) {
       case 'location': return 1;
       case 'service': return 2;
+      case 'arrival':
       case 'customer': return 3;
+      case 'arrived':
       case 'ticket': return 4;
       default: return 1;
     }

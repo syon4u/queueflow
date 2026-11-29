@@ -50,6 +50,13 @@ jobs:
         run: |
           npm --prefix tests/integration run test:browser
           npm --prefix tests/integration run test:browser -- --polling
+      - name: Scan scheduled and printed walk-in QRs in Chromium and Firefox
+        env:
+          POSTGREST_BIN: ${{ runner.temp }}/postgrest
+          QUEUEFLOW_TEST_PG_MAJOR: 15
+        run: |
+          npm --prefix tests/integration run test:browser -- --arrivals
+          npm --prefix tests/integration run test:browser -- --arrivals --firefox
       - name: Test staff and admin in Chromium and Firefox
         env:
           POSTGREST_BIN: ${{ runner.temp }}/postgrest

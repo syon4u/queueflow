@@ -811,7 +811,20 @@
         "newTicket": "Nouvo Tikè ({{seconds}}s)",
         "extended": "Ou gen 30 segonn anplis."
       },
-      "catalogFailed": "Kyòs la pa t kapab chaje lis biwo yo ak sèvis yo."
+      "catalogFailed": "Kyòs la pa t kapab chaje lis biwo yo ak sèvis yo.",
+      "arrival": {
+        "action": "Anrejistre arive pou yon randevou",
+        "field": "Konfimasyon randevou",
+        "instructions": "Eskane kòd QR ki sou konfimasyon randevou a oswa tape kòd APT- a epi peze Antre.",
+        "submit": "Anrejistre arive",
+        "qrAlt": "Kòd QR pou randevou sa a",
+        "qrHint": "Nan biwo a, eskane kòd QR sa a oswa antre kòd APT- a nan kyòs la.",
+        "qrFailed": "Sèvi ak kòd APT- ki sou konfimasyon an pou anrejistre arive w nan kyòs la.",
+        "noMatch": "Verifye biwo a ak konfimasyon randevou ou.",
+        "email": "Voye konfimasyon pa imèl",
+        "accepted": "Yo aksepte konfimasyon an pou voye l pa imèl.",
+        "failed": "Konfimasyon pa imèl pa disponib. Verifye adrès la ak paramèt livrezon yo."
+      }
     },
     "virtualQueue": {
       "title": "Liy Vityèl",

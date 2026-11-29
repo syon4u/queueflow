@@ -811,7 +811,20 @@
         "newTicket": "Nova Senha ({{seconds}}s)",
         "extended": "Você tem mais 30 segundos."
       },
-      "catalogFailed": "O quiosque não conseguiu carregar os locais e serviços."
+      "catalogFailed": "O quiosque não conseguiu carregar os locais e serviços.",
+      "arrival": {
+        "action": "Registrar chegada para um agendamento",
+        "field": "Confirmação do agendamento",
+        "instructions": "Leia o QR da confirmação ou digite o código APT- e pressione Enter.",
+        "submit": "Registrar chegada",
+        "qrAlt": "QR deste agendamento",
+        "qrHint": "No local agendado, leia este QR ou digite o código APT- no quiosque.",
+        "qrFailed": "Use o código APT- desta confirmação para registrar sua chegada no quiosque.",
+        "noMatch": "Confira o local e a confirmação do seu agendamento.",
+        "email": "Enviar confirmação por e-mail",
+        "accepted": "Confirmação aceita para envio por e-mail.",
+        "failed": "Não foi possível enviar a confirmação. Verifique o endereço e as configurações de envio."
+      }
     },
     "virtualQueue": {
       "title": "Fila Virtual",

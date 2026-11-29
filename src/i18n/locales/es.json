@@ -812,7 +812,20 @@
         "newTicket": "Nuevo Ticket ({{seconds}}s)",
         "extended": "Tiene 30 segundos más."
       },
-      "catalogFailed": "El quiosco no pudo cargar las ubicaciones y los servicios."
+      "catalogFailed": "El quiosco no pudo cargar las ubicaciones y los servicios.",
+      "arrival": {
+        "action": "Registrarse para una cita programada",
+        "field": "Confirmación de la cita",
+        "instructions": "Escanee el QR de la confirmación de su cita o escriba el código APT- y pulse Intro.",
+        "submit": "Registrar llegada",
+        "qrAlt": "QR de esta cita programada",
+        "qrHint": "En su oficina, escanee este QR o introduzca el código APT- en el quiosco.",
+        "qrFailed": "Use el código APT- de esta confirmación para registrarse en el quiosco.",
+        "noMatch": "Compruebe la oficina y la confirmación de su cita.",
+        "email": "Enviar confirmación por correo",
+        "accepted": "Se aceptó la confirmación para envío por correo.",
+        "failed": "No se pudo enviar la confirmación. Revise la dirección y la configuración del envío."
+      }
     },
     "virtualQueue": {
       "title": "Fila Virtual",

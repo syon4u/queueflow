@@ -533,7 +533,20 @@
       "newTicket": "New Ticket ({{seconds}}s)",
       "extended": "You have 30 more seconds."
     },
-    "catalogFailed": "The kiosk could not load its locations and services."
+    "catalogFailed": "The kiosk could not load its locations and services.",
+    "arrival": {
+      "action": "Check in for a scheduled appointment",
+      "field": "Appointment confirmation",
+      "instructions": "Scan the QR from your appointment confirmation or type your APT- code, then press Enter.",
+      "submit": "Check in",
+      "qrAlt": "QR for this scheduled appointment",
+      "qrHint": "At your office, scan this QR or enter the APT- code at the kiosk.",
+      "qrFailed": "Use the APT- code on this confirmation to check in at the kiosk.",
+      "noMatch": "Check the office and your appointment confirmation.",
+      "email": "Email confirmation",
+      "accepted": "Confirmation accepted for email delivery.",
+      "failed": "Email confirmation unavailable. Check the address and delivery settings."
+    }
   },
   "virtualQueue": {
     "title": "Virtual Queue",

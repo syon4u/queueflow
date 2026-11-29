@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { PublicAppointment } from '@/lib/publicQueue';
 import { useBookingRequest } from '@/hooks/useBookingRequest';
 import { getNextBusinessDay } from '@/utils/businessHours';
 import { CustomerAppointmentData } from './useSimpleAppointmentForm';
@@ -11,8 +12,8 @@ export const useCustomerAppointmentFlow = () => {
   const bookingRequest = useBookingRequest('booking');
   const { t } = useTranslation();
 
-  /** Books the appointment and returns its confirmation code, or null on failure (after toasting). */
-  const createAppointment = async (customerData: CustomerAppointmentData): Promise<string | null> => {
+  /** Books the appointment and returns its receipt, or null on failure (after toasting). */
+  const createAppointment = async (customerData: CustomerAppointmentData): Promise<PublicAppointment | null> => {
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -34,7 +35,7 @@ export const useCustomerAppointmentFlow = () => {
         notes: customerData.additionalNotes,
       });
 
-      return appointment.confirmation_code;
+      return appointment;
     } catch (error) {
       const message = error instanceof Error ? error.message : t('public.booking.toast.createFailed');
       console.error('Appointment creation failed:', error);

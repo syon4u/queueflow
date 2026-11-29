@@ -3,10 +3,14 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createHmac, randomUUID } from 'node:crypto';
+import { decodeQr } from './integration/decode-qr.mjs';
 import { edgeHandler } from './edge-runtime.mjs';
 
 const sdk = createRequire(new URL('./integration/package.json', import.meta.url))('twilio');
-function runtime(fn, roles = ['staff'], live = false) {
+const encoder = createRequire(import.meta.url)('qrcode');
+const visit = randomUUID(), arrivalPayload = 'QF-ARRIVAL:1:' + randomUUID();
+const scheduled = { action: 'scheduled_confirmation', appointmentId: visit, to: 'ignored@example.invalid' };
+function runtime(fn, roles = ['staff'], live = false, accept = false) {
   let sends = 0, calls = 0, transport;
   const token = randomUUID();
   const env = new Map([['SUPABASE_URL', live ? 'https://' + 'diadwozorwkzhexhjfgb' + '.supabase.co' : 'http://127.0.0.1:54321'],
@@ -26,26 +30,40 @@ function runtime(fn, roles = ['staff'], live = false) {
     assert.equal(options.global.headers.Authorization, 'Bearer ' + token);
     return {
       auth: {getUser: async supplied => ({data:{user: supplied === token ? {id:'synthetic'} : null}})},
-      rpc: async name => { assert.equal(name, 'current_account_roles'); return {data:roles}; },
+      rpc: async (name, args) => {
+        if (name === 'scheduled_arrival_receipt') {
+          assert.equal(args.p_appointment_id, visit);
+          return { data: arrivalPayload };
+        }
+        assert.equal(name, 'current_account_roles'); return {data:roles}; },
       from(table) {
+        if (table === 'appointments') {
+          return {select: () => ({eq: (id, selected) => ({eq: (field, status) => ({single: async () => {
+            assert.equal(id, 'id'); assert.equal(field, 'status'); assert.equal(status, 'scheduled');
+            return {data: selected === visit ? {customer_id:'fixture',scheduled_time:'2030-01-02T15:00:00Z'} : null};
+          }})})})};
+        }
         if (table === 'customers') return { select: () => ({eq: () => ({single: async () => ({data:{
           id:'fixture', first_name:'Test', last_name:'Customer', email:'fixture@example.invalid',
         }})})}) };
-        if (table === 'customer_communications') return {insert: async row => { assert.equal(row.status, 'failed'); return {}; }};
+        if (table === 'customer_communications') return {insert: async row => { assert.equal(row.status, accept ? 'sent' : 'failed');
+          assert.ok(!JSON.stringify(row).includes(arrivalPayload) && !JSON.stringify(row).includes('APT-'));
+          return {}; }};
         throw Error('Unexpected test table ' + table);
       },
     };
   }
   const handler = edgeHandler(fn, env, createClient, {
+    'npm:qrcode@1.5.4': { default: encoder },
     'npm:twilio@6.3.1': {default:sdk},
     'npm:resend@2.0.0': {Resend: class {
-      emails = { send: async message => { sends++; transport = message; return {error:{message:'synthetic rejection'}}; } };
+      emails = { send: async message => { sends++; transport = message; return accept ? {data:{id:'offline-receipt'}} : {error:{message:'synthetic rejection'}}; } };
     }},
   });
   return {
-    request: (authenticated = true) => handler(new Request('http://localhost/functions/v1/' + fn, {method:'POST',
+    request: (authenticated = true, body = {customerId:'fixture', type:'email', message:'sample'}) => handler(new Request('http://localhost/functions/v1/' + fn, {method:'POST',
       headers:authenticated ? {Authorization:'Bearer ' + token} : {},
-      body:JSON.stringify({customerId:'fixture', type:'email', message:'sample'}),})),
+      body:JSON.stringify(body),})),
     async webhook(signed) {
       const url = env.get('SUPABASE_URL') + '/functions/v1/sms-webhook';
       const fields = { Body:'R', From:'+12025550107', MessageSid:'SM' + randomUUID().replaceAll('-','') };
@@ -77,6 +95,21 @@ assert.equal((await fakeProvider.request()).status, 502);
 assert.equal(fakeProvider.sends, 1);
 assert.equal(fakeProvider.transport.to[0], 'fixture@example.invalid');
 console.log('PASS caller-scoped access checks, disabled transports and synthetic provider rejection');
+const confirmation = runtime('send-communication', ['staff'], true, true);
+assert.equal((await confirmation.request(true, {...scheduled, appointmentId:randomUUID()})).status,404);
+assert.equal(confirmation.sends,0);
+assert.equal((await isolated.request(true,scheduled)).status,503);
+assert.equal(isolated.sends,0);
+assert.equal((await runtime('send-communication',['customer'],true).request(true,scheduled)).status,403);
+assert.equal((await confirmation.request(true,scheduled)).status,200);
+const mail = confirmation.transport;
+assert.deepEqual(Array.from(mail.to),['fixture@example.invalid']);
+assert.match(mail.text,new RegExp('APT-'+visit.slice(0,8).toUpperCase()));
+assert.equal(mail.attachments.length,1);
+assert.equal(mail.attachments[0].filename,'appointment-arrival.png');
+assert.equal(decodeQr(mail.attachments[0].content), arrivalPayload);
+assert.equal(confirmation.sends,1);
+console.log('PASS authorized scheduled confirmation, stored recipient, exact typed fallback and decoded PNG attachment through offline provider contract');
 const inbound = runtime('sms-webhook', [], true);
 assert.equal((await inbound.webhook(false)).status, 403);
 assert.equal((await inbound.webhook('mismatch')).status, 403);

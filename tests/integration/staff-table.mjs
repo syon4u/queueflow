@@ -40,6 +40,13 @@ export async function checkStaffTable({page,pool,ids,origin}) {
   await submit();
   await dialog.waitFor({state:'hidden'});
   const row=staff.getByRole('row').filter({hasText:'Office Fixture'});
+  // Intercept only this disposable browser's request. No Edge transport or provider is contacted.
+  await staff.route('**/functions/v1/send-communication', async route => {
+    assert.deepEqual(route.request().postDataJSON(), { action:'scheduled_confirmation', appointmentId:committed });
+    await route.fulfill({ json:{success:true} });
+  });
+  await row.getByRole('button',{name:'Email confirmation'}).click();
+  await row.getByRole('status').filter({hasText:'accepted for email delivery'}).waitFor();
   await row.getByRole('button',{name:'Check In',exact:true}).click();
   await row.getByRole('button',{name:'Start',exact:true}).click();
   await row.getByRole('button',{name:'Pause',exact:true}).click();

@@ -1,5 +1,7 @@
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -56,6 +58,24 @@ export const AppointmentTableRow = ({ appointment, canTakeTicket, onAction }: Ap
     hasSurveyBeenSubmitted 
   } = useCustomerSurvey();
 
+  const { t } = useTranslation();
+  const sending = useRef(false);
+  const [emailState, setEmailState] = useState<'idle' | 'sending' | 'accepted' | 'failed'>('idle');
+  const emailConfirmation = async () => {
+    if (sending.current || emailState === 'accepted') return;
+    sending.current = true;
+    setEmailState('sending');
+    try {
+      const { data, error } = await supabase.functions.invoke('send-communication', {
+        body: { action: 'scheduled_confirmation', appointmentId: appointment.id },
+      });
+      setEmailState(!error && data?.success ? 'accepted' : 'failed');
+    } catch {
+      setEmailState('failed');
+    } finally {
+      sending.current = false;
+    }
+  };
   const timeAgo = appointment.check_in_time
     ? formatDistanceToNow(new Date(appointment.check_in_time), { addSuffix: true })
     : 'Not checked in';
@@ -138,6 +158,14 @@ export const AppointmentTableRow = ({ appointment, canTakeTicket, onAction }: Ap
         
         <td className="px-6 py-4 whitespace-nowrap">
           <div className="flex items-center space-x-2">
+            {appointment.status === 'scheduled' && <div>
+              <Button variant="outline" size="sm" onClick={emailConfirmation}
+                disabled={emailState === 'sending' || emailState === 'accepted'}>
+                {t('public.kiosk.arrival.email')}
+              </Button>
+              <p role="status">{(emailState === 'accepted' || emailState === 'failed') &&
+                t('public.kiosk.arrival.' + emailState)}</p>
+            </div>}
             {appointment.status === 'scheduled' && (
               <Button
                 variant="outline"

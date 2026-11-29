@@ -35,8 +35,7 @@ interface AppointmentDetails {
 
 const toDetails = (a: PublicAppointment): AppointmentDetails => ({
   id: a.appointment_id,
-  // Prefer the customer code (what older confirmations showed), else the appointment code.
-  confirmation_number: a.customer_confirmation || a.confirmation_code,
+  confirmation_number: a.confirmation_code,
   status: a.status,
   scheduled_time: a.scheduled_time,
   reason_for_visit: a.reason_for_visit,

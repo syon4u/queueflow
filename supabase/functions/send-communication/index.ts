@@ -5,6 +5,7 @@ import { deliveryEnabled } from '../_shared/delivery.ts';
 import { CommunicationRequest, VariableContext, CommunicationResult } from './types.ts';
 import { replaceTemplateVariables } from './variable-replacement.ts';
 import { sendSMS } from './sms-service.ts';
+import { sendArrivalConfirmation } from './scheduled-arrival.ts';
 import { sendEmail } from './email-service.ts';
 
 const corsHeaders = {
@@ -16,7 +17,11 @@ const handler = withAuth(async (req, { user, supabase: supabaseClient }) => {
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: corsHeaders });
   if (!deliveryEnabled(Deno.env.get)) return Response.json({ error: 'Message delivery is disabled' }, { status: 503, headers: corsHeaders });
   try {
-    const { customerId, type, subject, message, templateId }: CommunicationRequest = await req.json();
+    const body = await req.json();
+    if (body?.action === 'scheduled_confirmation') {
+      return await sendArrivalConfirmation(supabaseClient, user.id, body.appointmentId, corsHeaders);
+    }
+    const { customerId, type, subject, message, templateId }: CommunicationRequest = body;
 
     // Get customer details
     const { data: customer, error: customerError } = await supabaseClient
