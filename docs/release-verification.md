@@ -35,15 +35,22 @@ Run the following commands with the pinned local binaries from the CI workflow. 
 
 ```sh
 npm --prefix tests/integration run test:browser -- --auth
+npm --prefix tests/integration run test:browser -- --staff-table
 npm --prefix tests/integration run test:browser -- --employees
 npm --prefix tests/integration run test:browser -- --employees --firefox
 npm --prefix tests/integration run test:browser -- --load
 npm --prefix tests/integration run test:browser -- --load --polling
 ```
 
-The Auth process binds to loopback with its own JWT key and an explicit environment. A database email hook stores synthetic link hashes in the disposable database. Both public signup and admin provisioning use the real Auth server, SDK and signup trigger. Checks cover confirmation before sign-in, duplicate provisioning, customer-only activation, expired and already-used links, and old and new credentials after recovery. Provisioning itself generates no link.
+The Auth process binds to loopback with its own JWT key and an explicit environment. A database email hook stores synthetic link hashes in the disposable database. Both public signup and admin provisioning use the real Auth server, SDK and signup trigger. Checks cover confirmation before sign-in, duplicate provisioning, customer-only activation, expired and already-used links, and old and new credentials after recovery. Provisioning itself generates no link. The real Auth browser suite also navigates sign-in, recovery and return in Spanish, Haitian Creole and Portuguese.
 
 Employee tests use 320px staff, 390px admin and 1024px tablet viewports. They exercise keyboard navigation, scrolling, queue operations, retry after a failed staff read or break update, and the disabled admin provisioning state. Chromium and Firefox run the same checks and automated WCAG 2.1 A/AA scans. The staff activity and search views read the same authorized queue as the dashboard. Queue activity uses the same atomic call and serve operations.
+
+## Staff appointments
+
+The staff appointments browser gate re-enters a selected-customer booking after losing its committed response. It checks in, starts, pauses, resumes, completes and cancels through the actual table. Booking receipts bind the employee, selected customer, location, service, time and notes. The table’s caller-scoped commands check the observed state and timestamp, enforce ticket ownership and retain slot and seat rules. Preserve the staff booking audit receipts alongside appointment IDs across rollback and restore. A pause returns the ticket to the end of its office queue. Legacy in-progress rows without an assigned owner need an approved reconciliation before a clerk can complete or pause them.
+
+Staff appointment pages return 25 rows with filtered totals from one snapshot. The browser test searches past 1,030 earlier completions, switches pages and confirms the active ticket is still visible on the daily queue. Database tests on both versions also decode the local publication through PostgreSQL’s pgoutput plugin and verify that a rolled-back check-in produced no committed revision.
 
 ## Two-office load record
 
@@ -51,13 +58,13 @@ The local load case creates 63 tickets across two offices. After four ordered ar
 
 | Update | Connected samples, ms | Polling samples, ms |
 | --- | --- | --- |
-| Join to staff | 209, 196, 224 | 29,314, 20,530, 20,582 |
-| Join to signage | 192, 185, 214 | 9,518, 9,856, 9,372 |
-| Serve to staff | 267, 248, 378 | 492, 272, 187 |
-| Serve to signage | 358, 338, 352 | 10,135, 8,932, 8,519 |
-| Serve to customer status | 351, 352, 325 | 507, 9,922, 8,991 |
+| Join to staff | 206, 53, 217 | 29,293, 21,539, 20,548 |
+| Join to signage | 190, 201, 204 | 8,856, 10,344, 8,370 |
+| Serve to staff | 393, 288, 185 | 261, 245, 166 |
+| Serve to signage | 405, 337, 270 | 9,006, 8,421, 7,927 |
+| Serve to customer status | 403, 330, 265 | 937, 9,926, 9,433 |
 
-The connected burst took 286 ms and the staff browser made six appointment reads by convergence. The fallback burst took 273 ms and produced two reads by convergence. Revision refreshes are batched for 100 ms, with a trailing read when another commit arrives during an outstanding refresh. The connected gate retains the two-second limit. Three observations per action characterize this fixture only.
+The connected burst took 365 ms with 6 staff appointment reads by convergence. The polling burst took 326 ms with 2 reads. Revision refreshes are batched for 100 ms, with a trailing read when another commit arrives during an outstanding refresh. The connected gate retains the two-second limit. Three observations per action characterize this fixture only. A separate connected probe edits a shared service from 12 to 19 minutes. The third ticket’s wait changed from 24 to 38 minutes in 184 ms on remote status and 186 ms on signage. PostgreSQL tests cover affected and idle offices and a no-op edit.
 
 ## Local acceptance record, November 29, 2026
 
@@ -65,22 +72,22 @@ These elapsed times are from the synthetic user action to the rendered update in
 
 | Observed update | Connected | Polling fallback |
 | --- | ---: | ---: |
-| Kiosk walk-in appeared for staff | 519 ms | 24,976 ms |
-| Kiosk walk-in appeared on signage | 542 ms | 2,785 ms |
-| Served customer saw completion | 521 ms | 3,060 ms |
-| Next customer saw position 1 | 517 ms | 9,643 ms |
-| Signage removed the served ticket | 517 ms | 6,602 ms |
-| Kiosk ticket moved to position 1 | 521 ms | 4,579 ms |
-| Mobile displayed the new wait | 536 ms | 30,330 ms |
-| Staff removed the served row | 538 ms | 328 ms |
+| Kiosk walk-in appeared for staff | 298 ms | 25,926 ms |
+| Kiosk walk-in appeared on signage | 340 ms | 3,724 ms |
+| Served customer saw completion | 538 ms | 2,019 ms |
+| Next customer saw position 1 | 538 ms | 9,102 ms |
+| Signage removed the served ticket | 524 ms | 6,109 ms |
+| Kiosk ticket moved to position 1 | 533 ms | 3,042 ms |
+| Mobile displayed the new wait | 533 ms | 29,811 ms |
+| Staff removed the served row | 435 ms | 303 ms |
 
 The next customer's estimated wait fell from 37 to zero minutes. Their own service was configured for eight minutes. These are individual local observations. Repeat across two locations with the real Realtime service and record the distribution.
 
-The PostgreSQL 15.8 restore drill reached a verified write in 739 ms from the cold archive and 1,144 ms with WAL replay. The corresponding PostgreSQL 17.12 timings were 792 and 643 ms. The clock starts at restore initiation after the archive is prepared. Staging recovery objectives require a separate measurement with representative size, authentication and storage.
+The PostgreSQL 15.8 restore drill reached a verified write in 394 ms from the cold archive and 480 ms with WAL replay. The corresponding PostgreSQL 17.12 timings were 549 and 278 ms. The clock starts at restore initiation after the archive is prepared. Staging recovery objectives require a separate measurement with representative size, authentication and storage.
 
 ## Migration reconciliation
 
-The operator reported 68 hosted versions, 23 in Git, and two matching versions at the original comparison. This branch now has 30 migration files. The owner also reported PostgreSQL 15.8 UTC, 42 public tables with RLS, 92 public policies, 34 user triggers across public and auth, and only appointments in the public Realtime publication. These counts cannot establish object definitions or grants. The hosted inventory is owner-supplied and needs a fresh, sanitized manifest for reconciliation. Matching version IDs alone cannot establish schema or statement equivalence.
+The operator reported 68 hosted versions, 23 in Git, and two matching versions at the original comparison. This branch now has 32 migration files. The owner also reported PostgreSQL 15.8 UTC, 42 public tables with RLS, 92 public policies, 34 user triggers across public and auth, and only appointments in the public Realtime publication. These counts cannot establish object definitions or grants. The hosted inventory is owner-supplied and needs a fresh, sanitized manifest for reconciliation. Matching version IDs alone cannot establish schema or statement equivalence.
 
 1. Have the staging owner supply a sanitized hosted version manifest (one 14-digit version per line) and a schema-only dump from an approved snapshot. Keep dumps outside Git. Record the project, timestamp, PostgreSQL version, CLI version, and timezone. Retain grants, policy predicates, trigger bindings, publications, function owners, search paths and extension versions. Remove any embedded secrets before sharing.
 2. Establish an isolated baseline from that reviewed schema, using synthetic identities and rows. Produce the baseline and candidate dumps with the same pg_dump binary, schema selection and flags. Compare the supplied baseline with the candidate before and after applying each reviewed forward change in isolation.

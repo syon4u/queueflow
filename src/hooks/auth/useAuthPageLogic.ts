@@ -1,9 +1,8 @@
 
 import { useState, useEffect } from 'react';
-import { getErrorMessage } from '@/lib/utils';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { toast } from '@/hooks/use-toast';
 
 interface LocationState {
   from?: {
@@ -12,6 +11,7 @@ interface LocationState {
 }
 
 export const useAuthPageLogic = () => {
+  const { t } = useTranslation();
   const { user, role, loading, signIn, signUp } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -23,23 +23,8 @@ export const useAuthPageLogic = () => {
 
   // Handle OAuth callback
   useEffect(() => {
-    const handleOAuthCallback = async () => {
-      const error = searchParams.get('error');
-      const errorDescription = searchParams.get('error_description');
-      
-      if (error) {
-        console.error('OAuth error:', error, errorDescription);
-        setError(errorDescription || 'Authentication failed');
-        toast({
-          title: 'Authentication Failed',
-          description: errorDescription || 'Failed to sign in',
-          variant: 'destructive'
-        });
-      }
-    };
-
-    handleOAuthCallback();
-  }, [searchParams]);
+    if (searchParams.has('error')) setError(t('auth.signInError'));
+  }, [searchParams, t]);
 
   const handleSignIn = async (email: string, password: string) => {
     setIsLoading(true);
@@ -50,22 +35,11 @@ export const useAuthPageLogic = () => {
       const { error } = await signIn(email, password);
       
       if (error) {
-        setError(getErrorMessage(error) || 'Failed to sign in');
-        toast({
-          title: 'Sign In Failed',
-          description: getErrorMessage(error) || 'Please check your credentials and try again',
-          variant: 'destructive'
-        });
-      } else {
-        toast({
-          title: 'Welcome back!',
-          description: 'You have been successfully signed in',
-        });
-        // Redirect will be handled by the useEffect above
+        const unconfirmed = typeof error === 'object' && 'code' in error && error.code === 'email_not_confirmed';
+        setError(t(unconfirmed ? 'auth.confirmInstructions' : 'auth.signInError'));
       }
-    } catch (error) {
-      console.error('Sign in error:', error);
-      setError('An unexpected error occurred');
+    } catch {
+      setError(t('auth.retryError'));
     } finally {
       setIsLoading(false);
     }
@@ -84,14 +58,14 @@ export const useAuthPageLogic = () => {
 
     // Validate passwords match
     if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('auth.mismatch'));
       setIsLoading(false);
       return;
     }
 
     // Validate password strength
     if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters long');
+      setError(t('auth.tooShort'));
       setIsLoading(false);
       return;
     }
@@ -103,18 +77,12 @@ export const useAuthPageLogic = () => {
       });
       
       if (error) {
-        setError(getErrorMessage(error) || 'Failed to create account');
-        toast({
-          title: 'Sign Up Failed',
-          description: getErrorMessage(error) || 'Please try again',
-          variant: 'destructive'
-        });
+        setError(t('auth.signUpError'));
       } else {
         setConfirmationRequired(!!confirmationRequired);
       }
-    } catch (error) {
-      console.error('Sign up error:', error);
-      setError('An unexpected error occurred');
+    } catch {
+      setError(t('auth.retryError'));
     } finally {
       setIsLoading(false);
     }

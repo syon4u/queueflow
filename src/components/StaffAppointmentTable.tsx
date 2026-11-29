@@ -4,7 +4,7 @@ import { Table, TableBody } from '@/components/ui/table';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { Plus, RefreshCw } from 'lucide-react';
-import type { Appointment, AppointmentStatus } from '@/hooks/use-appointments';
+import type { Appointment } from '@/hooks/use-appointments';
 import { SendReminderDialog } from './staff/SendReminderDialog';
 import { CreateAppointmentDialog } from './staff/CreateAppointmentDialog';
 import { AppointmentTableHeader } from './staff/AppointmentTableHeader';
@@ -25,7 +25,7 @@ const StaffAppointmentTable: React.FC<StaffAppointmentTableProps> = ({
   const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
-  const { isLoading, updateAppointmentStatus } = useAppointmentActions(onStatusChange);
+  const { isLoading, applyAction } = useAppointmentActions(onStatusChange);
   
   
   const handleOpenReminderDialog = (appointment: Appointment) => {
@@ -47,17 +47,8 @@ const StaffAppointmentTable: React.FC<StaffAppointmentTableProps> = ({
     }
     
     // Handle other actions through the existing system
-    const statusMap: Record<string, AppointmentStatus> = {
-      check_in: 'checked_in',
-      start: 'in_progress',
-      pause: 'checked_in',
-      complete: 'completed',
-      cancel: 'cancelled'
-    };
-    
-    if (statusMap[action]) {
-      updateAppointmentStatus(appointmentId, statusMap[action]);
-    }
+    const appointment = appointments.find(a => a.id === appointmentId);
+    if (appointment) void applyAction(appointment, action);
   };
 
   return (

@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { Button } from '@/components/ui/button';
-import { Plus, RefreshCw, Download, Filter } from 'lucide-react';
+import { Plus, RefreshCw, Filter } from 'lucide-react';
 
 interface AppointmentPageHeaderProps {
   showFilters: boolean;
@@ -33,10 +33,6 @@ export const AppointmentPageHeader: React.FC<AppointmentPageHeaderProps> = ({
           <Button onClick={onRefresh} variant="outline" size="sm" className="bg-white">
             <RefreshCw className="mr-2 h-4 w-4" />
             Refresh
-          </Button>
-          <Button variant="outline" size="sm" className="bg-white">
-            <Download className="mr-2 h-4 w-4" />
-            Export
           </Button>
           <Button onClick={onCreateAppointment} size="sm" className="bg-blue-600 hover:bg-blue-700">
             <Plus className="mr-2 h-4 w-4" />

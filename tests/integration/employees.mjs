@@ -45,7 +45,7 @@ export async function checkEmployees({page, origin, pool, ids}) {
   await staff.getByRole('row').filter({hasText:'Alex Sample'}).getByText('Completed',{exact:true}).waitFor();
   assert.equal((await pool.query("SELECT count(*) FROM staff_actions WHERE action_type IN ('call_customer','mark_served')")).rows[0].count,'2');
   const feed = r=>r.fulfill({status:503,json:{message:'Synthetic interruption'}});
-  const path = origin+'/rest/v1/appointments?*';
+  const path = origin+'/rest/v1/rpc/employee_daily_queue';
   await staff.route(path,feed);
   await staff.getByRole('button',{name:'Refresh',exact:true}).press('Enter');
   await staff.getByRole('alert').filter({hasText:'Queue activity could not be loaded.'}).waitFor();
@@ -57,7 +57,9 @@ export async function checkEmployees({page, origin, pool, ids}) {
   const inbox = staff.getByRole('dialog',{name:'Notifications'});
   await inbox.getByText('Own fixture alert').waitFor();
   assert.equal(await inbox.getByText('Other fixture alert').count(),0);
+  await inbox.getByRole('button',{name:'Close'}).focus();
   await staff.keyboard.press('Escape');
+  await inbox.waitFor({state:'hidden'});
   await pause.press('Enter');
   const start = staff.getByRole('dialog').getByRole('button',{name:/Start .* min break/});
   await scan(staff,'staff break dialog');

@@ -126,6 +126,26 @@ export async function checkAuth({page, origin, pool, token}) {
     assert.equal(await reset.locator('#new-password').count(),0);
   }
   await invalid(expired);
+  await reset.getByRole('button',{name:'Request a new link'}).click();
+  await reset.getByRole('heading',{name:'Reset your password',exact:true}).waitFor();
+  await reset.getByRole('button',{name:'Back to Sign In'}).click();
+  await reset.waitForURL(url => !url.searchParams.has('recovery'));
+  for (const [language, tab, resetButton, label, back] of [
+    ['es','Iniciar sesión','¿Olvidaste tu contraseña?','Correo electrónico','Volver al inicio de sesión'],
+    ['ht','Konekte','Ou bliye modpas ou?','Imèl','Retounen pou konekte'],
+    ['pt','Entrar','Esqueceu sua senha?','E-mail','Voltar para entrar'],
+  ]) {
+    await reset.evaluate(lang => localStorage.setItem('i18nextLng',lang),language);
+    await reset.reload();
+    await reset.getByRole('tab',{name:tab,exact:true}).waitFor();
+    await reset.getByRole('button',{name:resetButton}).click();
+    await reset.getByRole('textbox',{name:label,exact:true}).waitFor();
+    await reset.getByRole('button',{name:back}).click();
+    await reset.getByRole('tab',{name:tab,exact:true}).waitFor();
+  }
+  await reset.evaluate(() => localStorage.setItem('i18nextLng','en'));
+  await reset.reload();
+  console.log('PASS Spanish, Haitian Creole and Portuguese sign-in and recovery navigation');
   const valid = await requestRecovery();
   await reset.goto(valid);
   await reset.locator('#new-password').fill(replacement);

@@ -38,7 +38,7 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
   const options = {
     databaseDir: path.join(dir, 'db'), user: 'postgres', password, port,
     persistent: true, autoRehydrateSymlinks: true,
-    postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories=', '-c', 'timezone=UTC'],
+    postgresFlags: ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories=', '-c', 'timezone=UTC', '-c', 'wal_level=logical'],
     onLog(line) { if (!started && line.includes('FATAL:')) console.error(line); },
   };
   if (advanceToPoint) {
@@ -75,7 +75,8 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
       '20261129170309_queue_refresh_signals.sql', '20261129170813_customer_signup_default.sql',
       '20261129173725_verified_sms_commands.sql', '20261129175520_current_account_roles.sql',
       '20261129182033_staff_self_availability.sql', '20261129183953_scoped_performance_report.sql',
-      '20261129185945_manager_report_scope.sql',
+      '20261129185945_manager_report_scope.sql', '20261129192207_staff_appointment_commands.sql',
+      '20261129194318_global_service_queue_revisions.sql',
     ]) await pool.query(await readMigration(name));
     await pool.query(`CREATE TRIGGER appointment_capacity AFTER INSERT OR UPDATE OR DELETE ON appointments
       FOR EACH ROW EXECUTE FUNCTION public.update_location_capacity()`);
@@ -124,7 +125,7 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
       if (await archiveDigest(archive) !== digest) throw Error('Backup digest mismatch');
       await execute('tar', ['-xpf', archive, '-C', restoreDir]);
       const restoredPort = await freePort();
-      const flags = ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories=', '-c', 'timezone=UTC'];
+      const flags = ['-c', 'listen_addresses=127.0.0.1', '-c', 'unix_socket_directories=', '-c', 'timezone=UTC', '-c', 'wal_level=logical'];
       if (advanceToPoint) {
         await writeFile(path.join(restoreDir, 'recovery.signal'), '');
         flags.push('-c', 'restore_command=cp "../wal/%f" "%p"', '-c', 'recovery_target_name=queueflow_receipt',

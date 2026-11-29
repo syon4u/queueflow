@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Calendar, CalendarIcon, Filter, X } from 'lucide-react';
+import { CalendarIcon, Filter, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { format } from 'date-fns';
@@ -26,7 +26,6 @@ export interface AppointmentFilterOptions {
 export const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({ onFiltersChange }) => {
   const { t } = useTranslation();
   const [filters, setFilters] = useState<AppointmentFilterOptions>({});
-  const [isOpen, setIsOpen] = useState(false);
 
   const handleFilterChange = <K extends keyof AppointmentFilterOptions>(key: K, value: AppointmentFilterOptions[K]) => {
     const newFilters = { ...filters, [key]: value };
@@ -59,17 +58,8 @@ export const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({ onFilter
           <Filter className="h-4 w-4" />
           Filter Appointments
         </CardTitle>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsOpen(!isOpen)}
-          className="h-8 w-8 p-0"
-        >
-          <Calendar className="h-4 w-4" />
-        </Button>
       </CardHeader>
       
-      {isOpen && (
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {/* Status Filter */}
@@ -169,7 +159,6 @@ export const AppointmentFilters: React.FC<AppointmentFiltersProps> = ({ onFilter
             </div>
           )}
         </CardContent>
-      )}
     </Card>
   );
 };

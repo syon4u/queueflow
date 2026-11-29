@@ -28,7 +28,6 @@ export const QueueOperationsPanel: React.FC<QueueOperationsPanelProps> = ({
     callNextCustomer, 
     markAsServed, 
     markAsNoShow, 
-    resetQueue,
     isLoading,
     stats 
   } = useQueue();
@@ -109,7 +108,7 @@ export const QueueOperationsPanel: React.FC<QueueOperationsPanelProps> = ({
             
             {showAdvancedControls && (
               <Button 
-                onClick={resetQueue} 
+                disabled
                 variant="destructive"
                 className="bg-red-600 hover:bg-red-700"
               >
@@ -122,8 +121,7 @@ export const QueueOperationsPanel: React.FC<QueueOperationsPanelProps> = ({
           {variant === 'admin' && (
             <div className="mt-4 p-3 bg-blue-50 rounded-lg">
               <p className="text-sm text-blue-700">
-                <strong>Admin Note:</strong> Advanced queue management controls are available. 
-                Use with caution as these affect all staff operations.
+                <strong>Admin Note:</strong> Bulk queue reset is unavailable until an override policy is approved.
               </p>
             </div>
           )}

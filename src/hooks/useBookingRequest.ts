@@ -26,16 +26,16 @@ async function keyFor(storageKey: string, signature: string) {
   }
 }
 
-interface BookingAttempt {
+interface BookingAttempt<Result> {
   signature: string;
   key: Promise<string>;
-  inFlight?: Promise<PublicAppointment>;
+  inFlight?: Promise<Result>;
 }
 
 // Persist only a digest and an opaque key. A tab can recover a committed
 // request after a lost response, including after reloading and re-entering it.
-export function useBookingRequest(flow: 'booking' | 'kiosk' | 'virtual') {
-  const pending = useRef<BookingAttempt>();
+export function useRetryableBooking<Input, Result>(flow: string, create: (input: Input, id: string) => Promise<Result>) {
+  const pending = useRef<BookingAttempt<Result>>();
   const storageKey = `queueflow:pending:${flow}`;
 
   function reset() {
@@ -43,7 +43,7 @@ export function useBookingRequest(flow: 'booking' | 'kiosk' | 'virtual') {
     try { sessionStorage.removeItem(storageKey); } catch { /* storage unavailable */ }
   }
 
-  function submit(input: CreatePublicAppointmentInput) {
+  function submit(input: Input) {
     const signature = JSON.stringify(input);
     if (pending.current?.signature !== signature) {
       pending.current = { signature, key: keyFor(storageKey, signature) };
@@ -51,7 +51,7 @@ export function useBookingRequest(flow: 'booking' | 'kiosk' | 'virtual') {
     const attempt = pending.current;
     if (!attempt.inFlight) {
       attempt.inFlight = attempt.key
-        .then(requestId => createPublicAppointment({ ...input, requestId }))
+        .then(requestId => create(input, requestId))
         .then(appointment => {
           if (pending.current === attempt) reset();
           return appointment;
@@ -62,4 +62,9 @@ export function useBookingRequest(flow: 'booking' | 'kiosk' | 'virtual') {
   }
 
   return { submit, reset };
+}
+
+export function useBookingRequest(flow: 'booking' | 'kiosk' | 'virtual') {
+  return useRetryableBooking<CreatePublicAppointmentInput, PublicAppointment>(flow,
+    (input, requestId) => createPublicAppointment({ ...input, requestId }));
 }

@@ -1,7 +1,8 @@
 
 import React from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { SendReminderDialog } from './SendReminderDialog';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 import { CreateAppointmentDialog } from './CreateAppointmentDialog';
 import { AppointmentFilters } from './AppointmentFilters';
 import { AppointmentPageHeader } from './appointment-table/AppointmentPageHeader';
@@ -10,19 +11,17 @@ import { AppointmentTableContent } from './appointment-table/AppointmentTableCon
 import { useAppointmentTableLogic } from './appointment-table/hooks/useAppointmentTableLogic';
 
 const EnhancedAppointmentTable: React.FC = () => {
+  const { t } = useTranslation();
   const {
     appointments,
     isLoading,
     statusCounts,
-    reminderDialogOpen,
-    setReminderDialogOpen,
+    page, total, setPage, isError,
     createDialogOpen,
     setCreateDialogOpen,
-    selectedAppointment,
     showFilters,
     setShowFilters,
     refetch,
-    handleOpenReminderDialog,
     handleAction,
     handleFiltersChange
   } = useAppointmentTableLogic();
@@ -39,28 +38,26 @@ const EnhancedAppointmentTable: React.FC = () => {
         />
 
         {/* Status Overview Cards */}
-        <AppointmentStatusCards statusCounts={statusCounts} />
+        {statusCounts && <AppointmentStatusCards statusCounts={statusCounts} />}
 
         {/* Filters Section */}
-        {showFilters && (
-          <div className="animate-fade-in">
+        <div hidden={!showFilters}>
             <AppointmentFilters onFiltersChange={handleFiltersChange} />
-          </div>
-        )}
+        </div>
 
         {/* Main Appointments Table */}
-        <AppointmentTableContent
+        {isError ? <div role="alert"><p>{t('staff.queueUnavailable')}</p>
+          <Button onClick={() => refetch()}>{t('public.booking.retry')}</Button></div> : <AppointmentTableContent
           appointments={appointments}
           isLoading={isLoading}
           onAction={handleAction}
           onCreateAppointment={() => setCreateDialogOpen(true)}
-        />
-
-        <SendReminderDialog
-          open={reminderDialogOpen}
-          onOpenChange={setReminderDialogOpen}
-          appointment={selectedAppointment}
-        />
+        />}
+        {!isError && total > 25 && <nav aria-label={t('appointments.title')} className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" disabled={page === 0} onClick={() => setPage(page-1)}>{t('common.previous')}</Button>
+          <span role="status">{page*25+1}–{Math.min((page+1)*25,total)} / {total}</span>
+          <Button variant="outline" disabled={(page+1)*25 >= total} onClick={() => setPage(page+1)}>{t('common.next')}</Button>
+        </nav>}
 
         <CreateAppointmentDialog
           open={createDialogOpen}

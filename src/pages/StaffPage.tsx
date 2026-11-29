@@ -9,9 +9,7 @@ import StaffShortcuts from '@/components/staff/StaffShortcuts';
 import { useAppData } from '@/hooks/useAppData';
 
 const StaffPageContent = () => {
-  // Only the small public lists gate first paint. The Appointments and
-  // Customer Search sections fetch the appointments table themselves when
-  // they mount; `refetch` still invalidates whichever lists are on screen.
+  // The appointment list loads on demand. Search reuses the authorized queue.
   const { refetch: refreshAppointments, isLoading } = useAppData({ appointments: false });
   const [activeSection, setActiveSection] = useState('basic-queue');
   const [showShortcutsDialog, setShowShortcutsDialog] = useState(false);

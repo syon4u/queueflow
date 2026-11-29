@@ -43,8 +43,7 @@ const ResetPassword = () => {
     if (!ready) return;
     if (password !== confirmPassword) {
       toast({
-        title: 'Passwords do not match',
-        description: 'Please ensure both password fields match.',
+        title: t('auth.mismatch'),
         variant: 'destructive',
       });
       return;
@@ -52,8 +51,7 @@ const ResetPassword = () => {
 
     if (password.length < 6) {
       toast({
-        title: 'Password too short',
-        description: 'Password must be at least 6 characters long.',
+        title: t('auth.tooShort'),
         variant: 'destructive',
       });
       return;
@@ -68,22 +66,18 @@ const ResetPassword = () => {
 
       if (error) {
         toast({
-          title: 'Error',
-          description: error.message,
+          title: t('common.error'),
+          description: t('auth.retryError'),
           variant: 'destructive',
         });
       } else {
         setIsSuccess(true);
-        toast({
-          title: 'Password Updated',
-          description: 'Your password has been successfully updated.',
-        });
-        
+
       }
-    } catch (error) {
+    } catch {
       toast({
-        title: 'Error',
-        description: 'An unexpected error occurred. Please try again.',
+        title: t('common.error'),
+        description: t('auth.retryError'),
         variant: 'destructive',
       });
     } finally {
@@ -100,9 +94,9 @@ const ResetPassword = () => {
       <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
-            <div className="text-center space-y-4">
+            <div role="status" className="text-center space-y-4">
               <CheckCircle className="h-12 w-12 mx-auto text-green-600" />
-              <h2 className="text-xl font-semibold">Password Updated Successfully</h2>
+              <h2 className="text-xl font-semibold">{t('auth.updatedHeading')}</h2>
               <p className="text-muted-foreground">
                 {t('auth.updated')}
               </p>
@@ -122,20 +116,19 @@ const ResetPassword = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Lock className="h-5 w-5" />
-            Reset Your Password
+            {t('auth.resetHeading')}
           </CardTitle>
           <CardDescription>
-            Enter your new password below
+            {t('auth.newInstructions')}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="new-password">New Password</Label>
+              <Label htmlFor="new-password">{t('auth.newPassword')}</Label>
               <Input
                 id="new-password" autoComplete="new-password"
                 type="password"
-                placeholder="Enter new password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -144,11 +137,12 @@ const ResetPassword = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirm-password">Confirm Password</Label>
+              <Label htmlFor="confirm-password">{t('auth.confirmPassword')}</Label>
               <Input
                 id="confirm-password" autoComplete="new-password"
                 type="password"
-                placeholder="Confirm new password"
+                aria-invalid={!!confirmPassword && password !== confirmPassword}
+                aria-describedby={confirmPassword && password !== confirmPassword ? "reset-mismatch" : undefined}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -156,10 +150,10 @@ const ResetPassword = () => {
               />
             </div>
 
-            {password && confirmPassword && password !== confirmPassword && (
+            {confirmPassword && password !== confirmPassword && (
               <Alert variant="destructive">
-                <AlertDescription>
-                  Passwords do not match
+                <AlertDescription id="reset-mismatch">
+                  {t('auth.mismatch')}
                 </AlertDescription>
               </Alert>
             )}
@@ -169,7 +163,7 @@ const ResetPassword = () => {
               className="w-full" 
               disabled={!ready || isLoading || !password || !confirmPassword || password !== confirmPassword}
             >
-              {isLoading ? 'Updating...' : 'Update Password'}
+              {isLoading ? t('auth.updating') : t('auth.updatePassword')}
             </Button>
           </form>
         </CardContent>

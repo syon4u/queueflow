@@ -7,6 +7,7 @@ import { chromium, firefox } from 'playwright-core';
 import { createServer } from 'vite';
 import { startAuth, checkAuth } from './local-auth.mjs';
 import { checkQueueLoad } from './load.mjs';
+import { checkStaffTable } from './staff-table.mjs';
 import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
 import { seedReport, checkReport } from './reports.mjs';
@@ -86,6 +87,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await checkQueueLoad({pool,ids,page,api,token,connected}); return;
     }
     if (auth) { await checkAuth({page,origin,pool,token}); return; }
+    if (process.argv.includes('--staff-table')) {
+      await checkStaffTable({page,pool,ids,origin});
+      assert.deepEqual(issues, [], 'Staff table accessibility checks');
+      return;
+    }
     if (process.argv.includes('--employees')) {
       await checkEmployees({page, origin, pool, ids});
       assert.deepEqual(issues, [], 'Employee accessibility checks');

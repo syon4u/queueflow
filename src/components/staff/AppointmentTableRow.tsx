@@ -128,7 +128,7 @@ export const AppointmentTableRow = ({ appointment, onAction }: AppointmentTableR
             </Badge>
           )}
           {appointment.status === 'cancelled' && (
-            <Badge variant="destructive">
+            <Badge variant="destructive" className="bg-red-800 text-white hover:bg-red-800">
               <XCircle className="h-3 w-3 mr-1" />
               Cancelled
             </Badge>
@@ -181,7 +181,7 @@ export const AppointmentTableRow = ({ appointment, onAction }: AppointmentTableR
                 Complete
               </Button>
             )}
-            {appointment.status !== 'completed' && appointment.status !== 'cancelled' && (
+            {['scheduled','checked_in','in_progress'].includes(appointment.status) && (
               <Button
                 variant="ghost"
                 size="sm"

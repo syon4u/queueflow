@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifyPublication } from './publication.mjs';
+import { verifyStaffCommands } from './staff-commands.mjs';
 import { withCluster } from './cluster.mjs';
 
 await withCluster(async ({ pool, ids }) => {
@@ -191,6 +193,8 @@ await withCluster(async ({ pool, ids }) => {
   assert.match(await sms(sid(),'CANCEL'),/confirmation code/);
   await assert.rejects(query('process_verified_sms($1,$2,$3)',[sid(),incoming,'R']),/permission denied/);
   await assert.rejects(query('process_verified_sms($1,$2,$3)',[sid(),incoming,'R'],ids.staff),/permission denied/);
+  await verifyStaffCommands({pool,ids,query});
+  await verifyPublication(pool);
   console.log('PASS SMS role isolation, unique appointment match, simultaneous redelivery and cancellation replay across bookings');
 
 });

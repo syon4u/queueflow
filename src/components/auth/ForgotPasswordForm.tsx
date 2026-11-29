@@ -1,9 +1,9 @@
 
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ArrowLeft, Mail } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
@@ -13,6 +13,7 @@ interface ForgotPasswordFormProps {
 }
 
 export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackToLogin }) => {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -29,21 +30,17 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
 
       if (error) {
         toast({
-          title: 'Error',
-          description: error.message,
+          title: t('common.error'),
+          description: t('auth.retryError'),
           variant: 'destructive',
         });
       } else {
         setIsSubmitted(true);
-        toast({
-          title: 'Password Reset Email Sent',
-          description: 'Check your email for password reset instructions.',
-        });
       }
-    } catch (error) {
+    } catch {
       toast({
-        title: 'Error',
-        description: 'An unexpected error occurred. Please try again.',
+        title: t('common.error'),
+        description: t('auth.retryError'),
         variant: 'destructive',
       });
     } finally {
@@ -54,19 +51,13 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
   if (isSubmitted) {
     return (
       <div className="space-y-4">
-        <div className="text-center space-y-2">
+        <div role="status" className="text-center space-y-2">
           <Mail className="h-12 w-12 mx-auto text-green-600" />
-          <h3 className="text-lg font-medium">Check your email</h3>
+          <h3 className="text-lg font-medium">{t('auth.checkEmail')}</h3>
           <p className="text-sm text-muted-foreground">
-            We've sent password reset instructions to {email}
+            {t('auth.sentIfRegistered', { email })}
           </p>
         </div>
-        
-        <Alert>
-          <AlertDescription>
-            If you don't see the email in a few minutes, check your spam folder.
-          </AlertDescription>
-        </Alert>
 
         <Button
           variant="outline"
@@ -74,7 +65,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
           className="w-full"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Sign In
+          {t('auth.backToSignIn')}
         </Button>
       </div>
     );
@@ -83,18 +74,18 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
-        <h3 className="text-lg font-medium">Reset your password</h3>
+        <h3 className="text-lg font-medium">{t('auth.resetHeading')}</h3>
         <p className="text-sm text-muted-foreground">
-          Enter your email address and we'll send you a link to reset your password.
+          {t('auth.resetInstructions')}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="reset-email">Email</Label>
+        <Label htmlFor="reset-email">{t('auth.email')}</Label>
         <Input
           id="reset-email"
           type="email"
-          placeholder="Enter your email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -103,7 +94,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
 
       <div className="space-y-2">
         <Button type="submit" className="w-full" disabled={isLoading || !email}>
-          {isLoading ? 'Sending...' : 'Send Reset Instructions'}
+          {isLoading ? t('auth.sending') : t('auth.sendInstructions')}
         </Button>
         
         <Button
@@ -113,7 +104,7 @@ export const ForgotPasswordForm: React.FC<ForgotPasswordFormProps> = ({ onBackTo
           className="w-full"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Sign In
+          {t('auth.backToSignIn')}
         </Button>
       </div>
     </form>

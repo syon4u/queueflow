@@ -1,116 +1,84 @@
-
-import React, { useState, useMemo } from 'react';
-import { useAppData } from '@/hooks/useAppData';
+import { useState } from 'react';
+import { addDays, startOfDay } from 'date-fns';
+import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/context/AuthContext';
+import { useQueueRefresh } from '@/hooks/useQueueRefresh';
+import { supabase } from '@/integrations/supabase/client';
 import { useAppointmentActions } from '@/hooks/use-appointment-actions';
 import type { Appointment, AppointmentStatus } from '@/hooks/use-appointments';
 import type { AppointmentFilterOptions } from '@/components/staff/AppointmentFilters';
 
-export const useAppointmentTableLogic = () => {
-  const { appointments, isLoading, refetch } = useAppData();
-  const { isLoading: actionsLoading, updateAppointmentStatus } = useAppointmentActions(refetch);
-  
-  const [reminderDialogOpen, setReminderDialogOpen] = useState(false);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+const emptyCounts = { scheduled: 0, checked_in: 0, in_progress: 0, completed: 0, cancelled: 0, no_show: 0 };
+
+export function useAppointmentTableLogic() {
+  const { user } = useAuth();
+  const [page, setPage] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<AppointmentFilterOptions>({});
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const first = filters.dateRange?.from;
+  const last = filters.dateRange?.to ?? first;
+  const args = {
+    p_page: page,
+    p_name: filters.customerName?.trim() || null,
+    p_service: filters.service?.trim() || null,
+    p_status: filters.status || null,
+    p_from: first ? startOfDay(first).toISOString() : null,
+    p_until: last ? addDays(startOfDay(last), 1).toISOString() : null,
+  };
 
-  // Apply filters to appointments
-  const filteredAppointments = useMemo(() => {
-    let filtered = appointments;
-
-    // Filter by status
-    if (filters.status) {
-      filtered = filtered.filter(apt => apt.status === filters.status);
-    }
-
-    // Filter by customer name
-    if (filters.customerName) {
-      const searchTerm = filters.customerName.toLowerCase();
-      filtered = filtered.filter(apt => {
-        const customerName = apt.customer ? `${apt.customer.first_name} ${apt.customer.last_name}`.toLowerCase() : '';
-        return customerName.includes(searchTerm);
-      });
-    }
-
-    // Filter by service
-    if (filters.service) {
-      const searchTerm = filters.service.toLowerCase();
-      filtered = filtered.filter(apt => apt.service?.name?.toLowerCase().includes(searchTerm));
-    }
-
-    return filtered;
-  }, [appointments, filters]);
-
-  const getStatusCounts = () => {
-    const counts = {
-      scheduled: 0,
-      checked_in: 0,
-      in_progress: 0,
-      completed: 0,
-      cancelled: 0,
-      no_show: 0
-    };
-
-    appointments.forEach(apt => {
-      if (Object.prototype.hasOwnProperty.call(counts, apt.status)) {
-        counts[apt.status as keyof typeof counts]++;
+  const query = useQuery({
+    queryKey: ['staff-appointments', user?.id, args],
+    enabled: !!user,
+    refetchInterval: 30000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('staff_appointment_page', args);
+      if (error) throw error;
+      if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(data.rows) ||
+          typeof data.page !== 'number' || typeof data.total !== 'number' || !data.counts || typeof data.counts !== 'object') {
+        throw Error('Unexpected appointment page');
       }
-    });
 
-    return counts;
-  };
+      return {
+        rows: data.rows as unknown as Appointment[],
+        total: data.total,
+        page: data.page,
+        counts: { ...emptyCounts, ...data.counts as Partial<Record<AppointmentStatus, number>> },
+      };
+    },
+  });
 
-  const handleOpenReminderDialog = (appointment: Appointment) => {
-    setSelectedAppointment(appointment);
-    setReminderDialogOpen(true);
-  };
+  useQueueRefresh(!!user, undefined, query.refetch);
+  const { applyAction } = useAppointmentActions(query.refetch);
 
-  const handleAction = (action: string, appointmentId: string) => {
+  function handleAction(action: string, id: string) {
     if (action === 'survey_completed') {
-      refetch();
+      void query.refetch();
       return;
     }
-    
-    const statusMap: Record<string, AppointmentStatus> = {
-      check_in: 'checked_in',
-      start: 'in_progress',
-      pause: 'checked_in',
-      complete: 'completed',
-      cancel: 'cancelled'
-    };
-    
-    if (statusMap[action]) {
-      updateAppointmentStatus(appointmentId, statusMap[action]);
-    }
-  };
+    const row = query.data?.rows.find(appointment => appointment.id === id);
+    if (row) void applyAction(row, action);
+  }
 
-  const handleFiltersChange = (newFilters: AppointmentFilterOptions) => {
-    setFilters(newFilters);
-  };
+  function handleFiltersChange(next: AppointmentFilterOptions) {
+    setFilters(next);
+    setPage(0);
+  }
 
   return {
-    // Data
-    appointments: filteredAppointments,
-    isLoading,
-    statusCounts: getStatusCounts(),
-    
-    // Dialog states
-    reminderDialogOpen,
-    setReminderDialogOpen,
+    appointments: query.data?.rows ?? [],
+    statusCounts: query.data?.counts,
+    total: query.data?.total ?? 0,
+    page: query.data?.page ?? 0,
+    setPage,
+    isLoading: query.isLoading,
+    isError: query.isError,
+    refetch: query.refetch,
+    handleAction,
+    handleFiltersChange,
     createDialogOpen,
     setCreateDialogOpen,
-    selectedAppointment,
-    
-    // Filter states
     showFilters,
     setShowFilters,
-    filters,
-    
-    // Actions
-    refetch,
-    handleOpenReminderDialog,
-    handleAction,
-    handleFiltersChange
   };
-};
+}

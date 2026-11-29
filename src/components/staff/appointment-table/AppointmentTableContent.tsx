@@ -65,7 +65,7 @@ export const AppointmentTableContent: React.FC<AppointmentTableContentProps> = (
     <Card className="shadow-sm border-0 bg-white rounded-xl overflow-hidden">
       <CardContent className="p-0">
         <div className="overflow-hidden">
-          <Table>
+          <Table scrollLabel="Appointments">
             <AppointmentTableHeader />
             <TableBody>
               {appointments.map((appointment) => (

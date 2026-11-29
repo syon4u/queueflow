@@ -38,9 +38,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) =
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="signup-firstname">First Name</Label>
+          <Label htmlFor="signup-firstname">{t('auth.firstName')}</Label>
           <Input
-            id="signup-firstname"
+            id="signup-firstname" autoComplete="given-name"
             type="text"
             value={formData.firstName}
             onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
@@ -49,9 +49,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) =
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="signup-lastname">Last Name</Label>
+          <Label htmlFor="signup-lastname">{t('auth.lastName')}</Label>
           <Input
-            id="signup-lastname"
+            id="signup-lastname" autoComplete="family-name"
             type="text"
             value={formData.lastName}
             onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
@@ -61,9 +61,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) =
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="signup-email">Email</Label>
+        <Label htmlFor="signup-email">{t('auth.email')}</Label>
         <Input
-          id="signup-email"
+          id="signup-email" autoComplete="email"
           type="email"
           value={formData.email}
           onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -72,9 +72,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) =
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="signup-password">Password</Label>
+        <Label htmlFor="signup-password">{t('auth.password')}</Label>
         <Input
-          id="signup-password"
+          id="signup-password" autoComplete="new-password"
           type="password"
           value={formData.password}
           onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -84,9 +84,9 @@ export const SignUpForm: React.FC<SignUpFormProps> = ({ onSubmit, isLoading }) =
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="signup-confirm-password">Confirm Password</Label>
+        <Label htmlFor="signup-confirm-password">{t('auth.confirmPassword')}</Label>
         <Input
-          id="signup-confirm-password"
+          id="signup-confirm-password" autoComplete="new-password"
           type="password"
           value={formData.confirmPassword}
           onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}

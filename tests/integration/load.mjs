@@ -6,7 +6,7 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   const branch = randomUUID(), express = randomUUID();
   await pool.query('UPDATE locations SET max_capacity=80 WHERE id=$1',[ids.site]);
   await pool.query("INSERT INTO locations VALUES ($1,'Second Office','Other Lane','open',10,1,0)",[branch]);
-  await pool.query("INSERT INTO services(id,name,location_id,duration) VALUES ($1,'Express', $2,12)",[express,branch]);
+  await pool.query("INSERT INTO services(id,name,location_id,duration) VALUES ($1,'Express',NULL,12)",[express]);
   const [staff, board, second] = await Promise.all([
     page('/staff',ids.staff),page('/digital-signage?location='+ids.site),page('/digital-signage?location='+branch),
   ]);
@@ -15,7 +15,7 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   await Promise.all([board.getByText('Synthetic Office',{exact:true}).first().waitFor(),second.getByText('Second Office',{exact:true}).first().waitFor()]);
   const auth = token({role:'anon'});
   let reads = 0;
-  staff.on('request',r=>{ if (new URL(r.url()).pathname === '/rest/v1/appointments') reads++; });
+  staff.on('request',r=>{ if (new URL(r.url()).pathname === '/rest/v1/rpc/employee_daily_queue') reads++; });
   const headers = {authorization:'Bearer '+auth,'content-type':'application/json'};
   async function join(n, site, service, retry=false) {
     const first = 'Guest'+String(n).padStart(3,'0');
@@ -41,6 +41,7 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   const duration = Math.round(performance.now()-batchStart);
   const row = name=>staff.getByRole('row').filter({hasText:name+' Fixture'});
   const marker = (tab,ticket)=>tab.getByText('#'+ticket.ticket_number,{exact:true});
+  await staff.getByRole('region',{name:'Queue activity'}).getByRole('row').nth(60).waitFor({timeout:connected ? 2000 : 35000});
   await row('Guest059').waitFor();
   assert.equal(new Set([...heads,...tickets].map(t=>t.appointment_id)).size,60);
   assert.equal((await pool.query('SELECT count(*) FROM appointments')).rows[0].count,'60');
@@ -58,9 +59,11 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
     metrics.set(key,[...(metrics.get(key) || []),elapsed]);
     assert.ok(elapsed < (connected ? 2000 : 35000),key+' took '+elapsed+'ms');
   }
+  let lastProbe;
   for (let i=0; i<3; i++) {
     const start = performance.now();
     const probe = await join(60+i,branch,express);
+    lastProbe = probe;
     assert.equal(probe.position,i+1);
     assert.equal(probe.estimated_wait_minutes,i*12);
     await Promise.all([observe('join to staff',start,row(probe.first).waitFor()),observe('join to signage',start,marker(second,probe).waitFor())]);
@@ -77,6 +80,20 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
       observe('serve to status',servedAt,status.getByText('#'+(3-i),{exact:true}).waitFor()),
     ]);
     await status.getByText(new RegExp('(?:^|[^0-9])'+[45,37,0][i]+' min wait')).waitFor();
+  }
+  if (connected) {
+    const remote = await page('/status');
+    await remote.locator('#confirmation').fill(lastProbe.confirmation_code);
+    await remote.getByRole('button',{name:'Find My Status'}).click();
+    await remote.getByText(/24 min wait/).waitFor();
+    await second.getByText('24 min estimated wait',{exact:true}).waitFor();
+    const changed = performance.now();
+    await pool.query('UPDATE services SET duration=19 WHERE id=$1',[express]);
+    await Promise.all([
+      observe('shared duration to signage', changed, second.getByText('38 min estimated wait',{exact:true}).waitFor()),
+      observe('shared duration to status', changed, remote.getByText(/38 min wait/).waitFor()),
+    ]);
+    await remote.context().close();
   }
   const final = await pool.query("SELECT status, count(*)::int AS n FROM appointments GROUP BY status ORDER BY status::text");
   assert.deepEqual(final.rows,[{status:'checked_in',n:60},{status:'completed',n:3}]);

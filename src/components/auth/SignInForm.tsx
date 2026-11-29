@@ -1,4 +1,5 @@
 
+import { useTranslation } from 'react-i18next';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ export const SignInForm: React.FC<SignInFormProps> = ({
   isLoading,
   onForgotPassword
 }) => {
+  const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -26,11 +28,11 @@ export const SignInForm: React.FC<SignInFormProps> = ({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="signin-email">Email</Label>
+        <Label htmlFor="signin-email">{t('auth.email')}</Label>
         <Input
           id="signin-email"
           type="email"
-          placeholder="Enter your email"
+          autoComplete="username"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -38,11 +40,11 @@ export const SignInForm: React.FC<SignInFormProps> = ({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="signin-password">Password</Label>
+        <Label htmlFor="signin-password">{t('auth.password')}</Label>
         <Input
           id="signin-password"
           type="password"
-          placeholder="Enter your password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -56,12 +58,12 @@ export const SignInForm: React.FC<SignInFormProps> = ({
           className="p-0 h-auto text-sm"
           onClick={onForgotPassword}
         >
-          Forgot your password?
+          {t('auth.forgot')}
         </Button>
       </div>
 
       <Button type="submit" className="w-full" disabled={isLoading}>
-        {isLoading ? 'Signing in...' : 'Sign In'}
+        {isLoading ? t('auth.signingIn') : t('auth.signIn')}
       </Button>
     </form>
   );

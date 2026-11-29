@@ -2062,6 +2062,22 @@ export type Database = {
       }
     }
     Functions: {
+      employee_daily_queue: {
+        Args: { p_timezone: string }
+        Returns: Json
+      }
+      staff_appointment_page: {
+        Args: { p_page: number; p_name: string | null; p_service: string | null; p_status: string | null; p_from: string | null; p_until: string | null }
+        Returns: Json
+      }
+      staff_apply_appointment_action: {
+        Args: { p_id: string; p_action: string; p_expected_status: string; p_expected_time: string | null }
+        Returns: boolean
+      }
+      staff_book_existing_customer: {
+        Args: { p_id: string; p_customer: string; p_service: string; p_location: string; p_time: string; p_reason: string | null; p_notes: string | null }
+        Returns: string
+      }
       undo_staff_queue_transition: {
         Args: { p_action_id: string }
         Returns: boolean

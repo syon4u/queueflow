@@ -1,10 +1,15 @@
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
-
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/context/AuthContext';
 import { Customer } from './types';
-import { isInServiceNow, isNoShowToday, isServedToday, isWaitingNow, todayMetricsOrFilter } from '@/lib/dateRanges';
+import type { Database } from '@/integrations/supabase/types';
+
+type DailyRow = Pick<Database['public']['Tables']['appointments']['Row'],
+  'id' | 'status' | 'location_id' | 'check_in_time' | 'start_time' | 'created_at' | 'notes' | 'assigned_staff_id'> & {
+    first_name: string | null; last_name: string | null; email: string | null; phone: string | null;
+    service_name: string | null; duration: number | null;
+  };
 
 // Helper function to map appointment status to customer status
 const mapAppointmentStatusToCustomerStatus = (appointmentStatus: string): Customer['status'] => {
@@ -29,59 +34,19 @@ export const useQueueData = () => {
   const { data: appointmentsData = [], isError, refetch } = useQuery({
     queryKey: ['queue-appointments', user?.id],
     queryFn: async () => {
-      // "Today" and the queue window are defined once in src/lib/dateRanges.ts so
-      // this dashboard, /admin and /power-user count the same rows.
-      const now = new Date();
-
-      const { data, error } = await supabase
-        .from('appointments')
-        .select(`
-          id,
-          status,
-          scheduled_time,
-          location_id,
-          check_in_time,
-          start_time,
-          end_time,
-          updated_at,
-          created_at,
-          notes,
-          assigned_staff_id,
-          customers!appointments_customer_id_fkey(first_name, last_name, phone, email),
-          services!appointments_service_id_fkey(name, duration)
-        `)
-        .or(todayMetricsOrFilter(now))
-        .order('check_in_time', { ascending: true, nullsFirst: false })
-        .order('id', { ascending: true });
-
-      if (error) {
-        console.error('Error fetching appointments:', error);
-        throw error;
-      }
-
-
-      // Only people who have actually arrived (or been resolved today) belong in the
-      // queue. A booking that is still 'scheduled' has not checked in yet — it used to
-      // render as "Waiting -56 min" and inflate "Currently Waiting".
-      //   waiting  = checked_in within the last 24 h (matches public_queue_snapshot)
-      //   serving  = in_progress within the last 24 h
-      //   served   = completed with end_time within the local day
-      //   no_show  = no_show with updated_at within the local day
-      const arrived = data.filter(appointment =>
-        isWaitingNow(appointment, now) ||
-        isInServiceNow(appointment, now) ||
-        isServedToday(appointment, now) ||
-        isNoShowToday(appointment, now)
-      );
-
-      // Transform database data to Customer interface
-      const transformedCustomers = arrived.map(appointment => ({
+      const { data, error } = await supabase.rpc('employee_daily_queue', {
+        p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      if (error) throw error;
+      if (!Array.isArray(data)) throw Error('Unexpected employee queue');
+      const rows = data as unknown as DailyRow[];
+      return rows.map(appointment => ({
         id: appointment.id,
-        name: `${appointment.customers?.first_name || ''} ${appointment.customers?.last_name || ''}`.trim(),
-        phone: appointment.customers?.phone,
-        email: appointment.customers?.email,
-        service: appointment.services?.name || 'Unknown Service',
-        serviceDuration: appointment.services?.duration ?? 15,
+        name: `${appointment.first_name || ''} ${appointment.last_name || ''}`.trim(),
+        phone: appointment.phone,
+        email: appointment.email,
+        service: appointment.service_name || 'Unknown Service',
+        serviceDuration: appointment.duration ?? 15,
         locationId: appointment.location_id,
         priority: 'normal' as const,
         status: mapAppointmentStatusToCustomerStatus(appointment.status),
@@ -90,14 +55,11 @@ export const useQueueData = () => {
         notes: appointment.notes,
         assignedStaffId: appointment.assigned_staff_id
       }));
-
-      
-      return transformedCustomers;
     },
     refetchInterval: 30000,
     enabled
   });
 
   useQueueRefresh(enabled, undefined, refetch);
-  return { customers: appointmentsData || [], queueReadFailed:isError, refreshQueue:refetch };
+  return { customers: appointmentsData || [], queueReadFailed: isError, refreshQueue: refetch };
 };

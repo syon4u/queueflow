@@ -1,6 +1,7 @@
 
 import { useTranslation } from 'react-i18next';
-import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -28,15 +29,22 @@ export const AuthTabs: React.FC<AuthTabsProps> = ({
   onSignUp
 }) => {
   const { t } = useTranslation();
-  const [showForgotPassword, setShowForgotPassword] = useState(() => new URLSearchParams(window.location.search).get('recovery') === '1');
+  const [params, setParams] = useSearchParams();
+  const showForgotPassword = params.get('recovery') === '1';
+  function setShowForgotPassword(show: boolean) {
+    const next = new URLSearchParams(params);
+    if (show) next.set('recovery', '1');
+    else next.delete('recovery');
+    setParams(next, { replace: true });
+  }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Authentication</CardTitle>
+        <CardTitle>{t('auth.title')}</CardTitle>
         <CardDescription>
           {showForgotPassword 
-            ? 'Reset your password to regain access to your account'
+            ? t('auth.resetHeading')
             : t('auth.accountDescription')
           }
         </CardDescription>
@@ -53,8 +61,8 @@ export const AuthTabs: React.FC<AuthTabsProps> = ({
         ) : (
           <Tabs defaultValue="signin" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="signin">Sign In</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+              <TabsTrigger value="signin">{t('auth.signIn')}</TabsTrigger>
+              <TabsTrigger value="signup">{t('auth.signUp')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="signin" className="space-y-4">

@@ -6,9 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { CalendarIcon } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useRetryableBooking } from '@/hooks/useBookingRequest';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -25,7 +24,7 @@ interface AppointmentFormData {
   customerId: string;
   serviceId: string;
   locationId: string;
-  scheduledDate?: Date;
+  scheduledDate?: string;
   scheduledTime: string;
   reasonForVisit: string;
   notes: string;
@@ -36,6 +35,7 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
   onOpenChange
 }) => {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [customerSearch, setCustomerSearch] = useState('');
@@ -50,20 +50,20 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
 
   // Fetch customers for search
   const { data: customers } = useQuery({
-    queryKey: ['customers', customerSearch],
+    queryKey: ['staff-booking-customers', user?.id, customerSearch],
     queryFn: async () => {
       if (!customerSearch || customerSearch.length < 2) return [];
       
       const { data, error } = await supabase
         .from('customers')
-        .select('*')
-        .or(`first_name.ilike.%${customerSearch}%,last_name.ilike.%${customerSearch}%,email.ilike.%${customerSearch}%`)
+        .select('id,first_name,last_name,email')
+        .or(['first_name','last_name','email'].map(column => column + '.ilike.' + JSON.stringify('%' + customerSearch + '%')).join(','))
         .limit(10);
       
       if (error) throw error;
       return data || [];
     },
-    enabled: customerSearch.length >= 2
+    enabled: open && customerSearch.length >= 2 && !formData.customerId
   });
 
   // Fetch services
@@ -92,33 +92,21 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
     }
   });
 
-  // Create appointment mutation
+  const booking = useRetryableBooking('staff:' + user?.id, async (data: AppointmentFormData, id) => {
+    const scheduled = new Date(data.scheduledDate + 'T' + data.scheduledTime);
+    if (!Number.isFinite(scheduled.getTime())) throw Error('Date and time are required');
+    const { error } = await supabase.rpc('staff_book_existing_customer', {
+      p_id:id, p_customer:data.customerId, p_service:data.serviceId, p_location:data.locationId,
+      p_time:scheduled.toISOString(), p_reason:data.reasonForVisit || null, p_notes:data.notes || null,
+    });
+    if (error) throw error;
+  });
   const createMutation = useMutation({
-    mutationFn: async (data: AppointmentFormData) => {
-      if (!data.scheduledDate || !data.scheduledTime) {
-        throw new Error('Date and time are required');
-      }
-
-      const scheduledDateTime = new Date(data.scheduledDate);
-      const [hours, minutes] = data.scheduledTime.split(':');
-      scheduledDateTime.setHours(parseInt(hours), parseInt(minutes));
-
-      const { error } = await supabase
-        .from('appointments')
-        .insert({
-          customer_id: data.customerId,
-          service_id: data.serviceId,
-          location_id: data.locationId,
-          scheduled_time: scheduledDateTime.toISOString(),
-          reason_for_visit: data.reasonForVisit || null,
-          notes: data.notes || null,
-          status: 'scheduled'
-        });
-
-      if (error) throw error;
-    },
+    mutationFn: booking.submit,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['appointments'] });
+      void queryClient.invalidateQueries({queryKey:['staff-appointments']});
+      void queryClient.invalidateQueries({queryKey:['app-appointments']});
+      void queryClient.invalidateQueries({queryKey:['appointments']});
       toast({
         title: t('common.success'),
         description: t('appointments.created'),
@@ -149,6 +137,7 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
     createMutation.mutate(formData);
   };
 
+  const serviceOffice = services?.find(service => service.id === formData.serviceId)?.location_id;
   const selectedCustomer = customers?.find(c => c.id === formData.customerId);
 
   return (
@@ -166,9 +155,9 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
               id="customer-search"
               placeholder={t('appointments.searchCustomer')}
               value={customerSearch}
-              onChange={(e) => setCustomerSearch(e.target.value)}
+              onChange={(e) => { setCustomerSearch(e.target.value); setFormData(prev => ({...prev,customerId:''})); }}
             />
-            {customers && customers.length > 0 && (
+            {!formData.customerId && customers && customers.length > 0 && (
               <div className="border rounded-md max-h-32 overflow-y-auto">
                 {customers.map((customer) => {
                   const selectCustomer = () => {
@@ -209,16 +198,16 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
 
           {/* Service Selection */}
           <div className="space-y-2">
-            <Label htmlFor="service">{t('appointments.service')}</Label>
+            <Label htmlFor="staff-book-service">{t('appointments.service')}</Label>
             <Select
               value={formData.serviceId}
               onValueChange={(value) => setFormData(prev => ({ ...prev, serviceId: value }))}
             >
-              <SelectTrigger>
+              <SelectTrigger id="staff-book-service">
                 <SelectValue placeholder={t('appointments.selectService')} />
               </SelectTrigger>
               <SelectContent>
-                {services?.map((service) => (
+                {services?.filter(service => service.is_active && (!formData.locationId || !service.location_id || service.location_id === formData.locationId)).map((service) => (
                   <SelectItem key={service.id} value={service.id}>
                     {service.name} ({service.duration} min)
                   </SelectItem>
@@ -229,16 +218,16 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
 
           {/* Location Selection */}
           <div className="space-y-2">
-            <Label htmlFor="location">{t('appointments.location')}</Label>
+            <Label htmlFor="staff-book-location">{t('appointments.location')}</Label>
             <Select
               value={formData.locationId}
               onValueChange={(value) => setFormData(prev => ({ ...prev, locationId: value }))}
             >
-              <SelectTrigger>
+              <SelectTrigger id="staff-book-location">
                 <SelectValue placeholder={t('appointments.selectLocation')} />
               </SelectTrigger>
               <SelectContent>
-                {locations?.map((location) => (
+                {locations?.filter(location => !serviceOffice || serviceOffice === location.id).map((location) => (
                   <SelectItem key={location.id} value={location.id}>
                     {location.name}
                   </SelectItem>
@@ -249,30 +238,10 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
 
           {/* Date Selection */}
           <div className="space-y-2">
-            <Label>{t('appointments.date')}</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn(
-                    "w-full justify-start text-left font-normal",
-                    !formData.scheduledDate && "text-muted-foreground"
-                  )}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {formData.scheduledDate ? format(formData.scheduledDate, "PPP") : t('appointments.selectDate')}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
-                <Calendar
-                  mode="single"
-                  selected={formData.scheduledDate}
-                  onSelect={(date) => setFormData(prev => ({ ...prev, scheduledDate: date }))}
-                  disabled={(date) => date < new Date()}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
+            <Label htmlFor="staff-book-date">{t('appointments.date')}</Label>
+            <Input id="staff-book-date" type="date" min={format(new Date(),'yyyy-MM-dd')}
+              value={formData.scheduledDate ?? ''} required
+              onChange={event => setFormData(prev => ({...prev, scheduledDate:event.target.value}))} />
           </div>
 
           {/* Time Selection */}
@@ -310,6 +279,7 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
             />
           </div>
 
+          {createMutation.isError && <p role="alert">{t('appointments.createError')}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
