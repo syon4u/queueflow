@@ -162,6 +162,14 @@ Keep the snapshots outside Git. Capture reads only PostgreSQL catalogs in one re
 
 The inventory covers public and queue-private relations, columns, constraints, indexes, policies, routines and enums, schema and default grants, selected API role flags, user triggers including Auth, extension versions and the Realtime publication. Independent checks require the two revision columns, read-only API access, RLS, publication membership, the invoker token function and the staff action’s execute boundary. Keep reviewing the full schema dump, role memberships, provider settings and migration provenance. A matching catalog covers only the tracked metadata. Local tests exercise the actual collector on PostgreSQL 15.8 and 17.12, the CLI against synthetic files, and refusal of the production reference before any network call.
 
+## Office hours and booking
+
+Admin → Settings states that office hours editing is unavailable. The retired settings hook had no callers. It returned fixed global hours and reported a successful save without writing to the database.
+
+The generated Supabase types declare `locations.operating_hours` as nullable JSON. The checked-in migrations and office editor supply neither a schedule format nor a per-office timezone. The `/customer` form requires a date and time and converts the selection in the browser’s timezone. A legacy helper supplies weekday defaults in browser time. The public `public_create_appointment_once` and staff `staff_book_existing_customer` commands do not consult an office calendar. The shared insert trigger enforces service slot capacity at the scheduled instant. Queue closure, buffers and weekday/hour capacity thresholds apply when acquiring a queue seat. They do not establish the office’s booking hours.
+
+Before enabling editing, reconcile the staging schema and identify the authoritative calendar and timezone for each office. The owner must decide how closures, exceptions and missing schedules apply to scheduled visits and walk-ins, and whether a visit must finish before closing. Then rehearse an Admin change and reload with two synthetic offices, same-local-time bookings through both customer and staff paths, opening/closing and daylight-saving boundaries, a denied non-admin write, and a failed save with the previous schedule intact.
+
 ## Remaining release gates
 
 - Measure the two-second target with real Supabase Realtime and independent browser sessions at two locations. Verify recovery after socket loss, WAL publication membership and revision RLS. Public events should carry exactly `location_id` and `revision`.

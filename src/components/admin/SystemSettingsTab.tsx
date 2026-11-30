@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Settings, Database, Activity } from 'lucide-react';
@@ -7,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 
 const SystemSettingsTab: React.FC = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   return (
     <div className="space-y-6">
@@ -57,21 +59,15 @@ const SystemSettingsTab: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* General Settings */}
-        <Card>
+        <Card role="group" aria-labelledby="admin-office-hours">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Settings className="h-5 w-5" />
-              General Settings
+            <CardTitle id="admin-office-hours" className="flex items-center gap-2">
+              <Settings aria-hidden="true" className="h-5 w-5" />
+              {t('admin.officeHours')}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground mb-4">
-              Configure general application settings and preferences.
-            </p>
-            <Button variant="outline" className="w-full" disabled>
-              Coming Soon
-            </Button>
+            <p className="text-sm text-muted-foreground">{t('admin.officeHoursUnavailable')}</p>
           </CardContent>
         </Card>
       </div>

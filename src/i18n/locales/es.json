@@ -197,6 +197,8 @@
     "arrivals_other": "{{count}} personas se unieron a la fila"
   },
   "admin": {
+    "officeHours": "Horario de oficina",
+    "officeHoursUnavailable": "La edición de los horarios de oficina no está disponible.",
     "accounts": {
       "title": "Cuentas",
       "create": "Crear cuenta",

@@ -9,7 +9,6 @@ import {
   TrendingUp, 
   Users, 
   MapPin, 
-  Settings,
   AlertTriangle,
   Clock,
   CheckCircle2,
@@ -195,10 +194,6 @@ export const SupervisorDashboard: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <Button className="w-full justify-start">
-                  <Settings className="h-4 w-4 mr-2" />
-                  Configure Operating Hours
-                </Button>
                 <Button variant="outline" className="w-full justify-start">
                   <Users className="h-4 w-4 mr-2" />
                   Manage Capacity Settings

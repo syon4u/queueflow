@@ -197,6 +197,8 @@
     "arrivals_other": "{{count}} moun antre nan liy lan"
   },
   "admin": {
+    "officeHours": "Orè biwo yo",
+    "officeHoursUnavailable": "Ou pa ka modifye lè biwo yo ouvri pou kounye a.",
     "accounts": {
       "title": "Kont",
       "create": "Kreye yon kont",

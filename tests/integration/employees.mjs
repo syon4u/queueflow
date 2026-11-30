@@ -101,6 +101,25 @@ export async function checkEmployees({page, origin, pool, ids}) {
   await accounts.waitFor();
   await reflow(admin,'admin');
   await scan(admin,'admin narrow dashboard');
+  const settings = admin.getByRole('navigation',{name:'Admin sections'}).getByRole('button',{name:'Settings',exact:true});
+  const hours = admin.getByRole('group',{name:'Office hours',exact:true});
+  const settingsWrites = [];
+  const observeSettings = request => {
+    const path = new URL(request.url()).pathname;
+    if (['POST','PATCH','PUT','DELETE'].includes(request.method()) &&
+        ['/rest/v1/locations','/rest/v1/system_settings'].includes(path)) settingsWrites.push(path);
+  };
+  admin.on('request',observeSettings);
+  for (const reopen of [false,true]) {
+    if (reopen) await admin.reload();
+    await settings.press('Enter');
+    await hours.getByText('Office hours editing is unavailable.',{exact:true}).waitFor();
+    assert.equal(await hours.locator('input,select,textarea').count(),0);
+    assert.equal(await hours.getByRole('button').count(),0);
+  }
+  admin.off('request',observeSettings);
+  assert.deepEqual(settingsWrites,[]);
+  console.log('PASS Admin Settings reports office hours unavailable before and after reload, with no editor, save action or settings write');
   await accounts.press('Enter');
   await admin.getByRole('region',{name:'Accounts',exact:true}).waitFor();
   const email = admin.getByLabel('Email address',{exact:true});
