@@ -5,6 +5,7 @@ import { scan } from './accessibility.mjs';
 export async function checkStaffTable({page,pool,ids,origin}) {
   const customer=randomUUID();
   await pool.query("INSERT INTO customers(id,first_name,last_name,phone) VALUES ($1,'Office','Fixture','2025550182')",[customer]);
+  await pool.query("INSERT INTO appointments(customer_id,service_id,location_id,status,scheduled_time) VALUES ($1,$2,$3,'completed','2030-02-01')",[customer,ids.long,ids.site]);
   const staff=await page('/staff',ids.staff);
   await staff.getByRole('button',{name:'Appointments',exact:true}).click();
   const create=staff.getByRole('button',{name:'New Appointment',exact:true});
@@ -39,7 +40,7 @@ export async function checkStaffTable({page,pool,ids,origin}) {
   dialog=await fill();
   await submit();
   await dialog.waitFor({state:'hidden'});
-  const row=staff.getByRole('row').filter({hasText:'Office Fixture'});
+  const row=staff.getByRole('row').filter({hasText:'Office Fixture'}).filter({hasText:'Short Visit'});
   // Intercept only this disposable browser's request. No Edge transport or provider is contacted.
   await staff.route('**/functions/v1/send-communication', async route => {
     assert.deepEqual(route.request().postDataJSON(), { action:'scheduled_confirmation', appointmentId:committed });
@@ -54,7 +55,7 @@ export async function checkStaffTable({page,pool,ids,origin}) {
   await row.getByRole('button',{name:'Complete',exact:true}).click();
   await row.getByText('Completed',{exact:true}).waitFor();
   assert.equal(await row.count(),1);
-  assert.deepEqual((await pool.query('SELECT id,customer_id,status FROM appointments')).rows,[{id:committed,customer_id:customer,status:'completed'}]);
+  assert.deepEqual((await pool.query('SELECT id,customer_id,status FROM appointments WHERE id=$1',[committed])).rows,[{id:committed,customer_id:customer,status:'completed'}]);
   // A second booking can still be cancelled through the table before service.
   const other=await pool.query("SELECT public_create_appointment('Other','Fixture','2025550194',p_service_id=>$1,p_location_id=>$2) AS a",[ids.long,ids.site]);
   const cancel=staff.getByRole('row').filter({hasText:'Other Fixture'});
@@ -72,10 +73,10 @@ export async function checkStaffTable({page,pool,ids,origin}) {
     SELECT $1,$2,$3,'completed','2046-01-01'::timestamptz + n * interval '1 minute',now()-interval '2 hours',now()
     FROM generate_series(1,1030) n`,[customer,ids.site,ids.long]);
   const tail = await pool.query("SELECT public_create_appointment('Latest','Visitor','2025550141',p_service_id=>$1,p_location_id=>$2,p_scheduled_time=>'2047-01-01',p_check_in=>true) AS a",[ids.long,ids.site]);
-  await staff.getByRole('navigation',{name:'Appointments'}).getByText('1–25 / 1033').waitFor();
+  await staff.getByRole('navigation',{name:'Appointments'}).getByText('1–25 / 1034').waitFor();
   const nextPage = staff.getByRole('navigation',{name:'Appointments'}).getByRole('button',{name:'Next'});
   await nextPage.press('Enter');
-  await staff.getByText('26–50 / 1033').waitFor();
+  await staff.getByText('26–50 / 1034').waitFor();
   await staff.getByRole('button',{name:'Show Filters'}).click();
   await staff.locator('#customer-filter').fill('Latest Visitor');
   await staff.getByRole('row').filter({hasText:'Latest Visitor'}).waitFor();

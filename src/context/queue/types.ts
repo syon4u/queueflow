@@ -8,6 +8,9 @@ export interface Customer {
   service: string;
   serviceDuration?: number;
   locationId?: string | null;
+  handoffVersion?: number;
+  handoffAvailable?: boolean;
+  startedAt?: string | null;
   assignedStaffId?: string | null;
   priority: 'normal' | 'priority';
   status: 'waiting' | 'serving' | 'served' | 'no_show';
@@ -36,6 +39,8 @@ export interface QueueContextType {
   stats: QueueStats;
   queueStatus: 'open' | 'closed';
   locationId: string;
+  setLocationId: (id: string) => void;
+  takeOverVisit: (ticket: Customer) => Promise<void>;
   addCustomer: (customer: Omit<Customer, 'id' | 'joinedAt' | 'status'>) => void;
   callNextCustomer: () => void;
   markAsServed: () => void;

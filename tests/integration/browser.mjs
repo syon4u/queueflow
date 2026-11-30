@@ -12,6 +12,7 @@ import { startAuth, checkAuth } from './local-auth.mjs';
 import { verifyOutage } from './resilience.mjs';
 import { checkQueueLoad } from './load.mjs';
 import { checkKioskArrival } from './arrival-browser.mjs';
+import { checkStaffOffices } from './staff-offices.mjs';
 import { checkStaffTable } from './staff-table.mjs';
 import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
@@ -115,6 +116,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await checkQueueLoad({pool,ids,page,api,token,connected}); return;
     }
     if (auth) { await checkAuth({page,origin,pool,token}); return; }
+    if (process.argv.includes('--staff-offices')) { await checkStaffOffices({page,pool,ids}); return; }
     if (process.argv.includes('--staff-table')) {
       await checkStaffTable({page,pool,ids,origin});
       assert.deepEqual(issues, [], 'Staff table accessibility checks');

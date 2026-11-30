@@ -135,6 +135,7 @@ export type Database = {
       appointments: {
         Row: {
           assigned_staff_id: string | null
+          handoff_version: number
           check_in_time: string | null
           created_at: string
           customer_id: string
@@ -152,6 +153,7 @@ export type Database = {
         }
         Insert: {
           assigned_staff_id?: string | null
+          handoff_version?: number
           check_in_time?: string | null
           created_at?: string
           customer_id: string
@@ -169,6 +171,7 @@ export type Database = {
         }
         Update: {
           assigned_staff_id?: string | null
+          handoff_version?: number
           check_in_time?: string | null
           created_at?: string
           customer_id?: string
@@ -2062,6 +2065,8 @@ export type Database = {
       }
     }
     Functions: {
+      my_staff_office_ids: { Args: Record<string, never>; Returns: string[] };
+      staff_take_over_visit: { Args: { p_visit: string; p_from: string; p_started: string; p_version: number }; Returns: boolean };
       queue_revision_token: { Args: { p_location?: string | null }; Returns: string };
       employee_daily_queue: {
         Args: { p_timezone: string }

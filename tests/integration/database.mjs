@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { verifyCatalogPreflight } from './catalog-preflight.mjs';
 import { verifyPublication } from './publication.mjs';
 import { verifyKioskReceipts } from './arrival-db.mjs';
+import { verifyHandoff } from './handoff-db.mjs';
 import { verifyStaffCommands } from './staff-commands.mjs';
 import { withCluster } from './cluster.mjs';
 
@@ -116,6 +117,7 @@ await withCluster(async ({ pool, ids }) => {
   const offShift = randomUUID();
   await pool.query("INSERT INTO profiles(id,status) VALUES ($1,'active')",[offShift]);
   await pool.query("INSERT INTO user_roles VALUES ($1,'staff')",[offShift]);
+  await pool.query('INSERT INTO queue_private.staff_offices VALUES ($1,$2)',[offShift,ids.site]);
   await assert.rejects(staff(first,'call_customer',offShift), /Mark yourself available/);
   await pool.query('UPDATE profiles SET availability_status = NULL WHERE id=$1',[offShift]);
   await assert.rejects(staff(first,'call_customer',offShift), /Mark yourself available/);
@@ -220,6 +222,7 @@ await withCluster(async ({ pool, ids }) => {
   await verifyPublication(pool);
   await verifyCatalogPreflight(pool);
   await verifyKioskReceipts({pool,query,ids});
+  await verifyHandoff({pool,query,ids});
   console.log('PASS SMS role isolation, unique appointment match, simultaneous redelivery and cancellation replay across bookings');
 
 });

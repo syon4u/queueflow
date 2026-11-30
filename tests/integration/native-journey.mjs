@@ -97,6 +97,7 @@ async function watch(tab, actor) {
 export async function checkNativeJourney(args) {
   const {page, origin, pool, ids, inbox}=args;
   const staff=await confirmedAccount(args,'staff');
+  await pool.query('INSERT INTO queue_private.staff_offices VALUES ($1,$2)',[staff.id,ids.site]);
   const visitor=await confirmedAccount(args,'customer');
   const messages = await (await fetch(inbox+'/api/v1/messages')).json();
   assert.equal(messages.total,2);

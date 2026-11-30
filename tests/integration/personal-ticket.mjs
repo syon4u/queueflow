@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 export async function checkPersonalTicketAndShift({mixed, staff, staffId, origin, pool, ids}) {
+  await pool.query('INSERT INTO queue_private.staff_offices VALUES ($1,$2) ON CONFLICT DO NOTHING',[staffId,ids.site]);
   const shift = async () => (await pool.query('SELECT status,availability_status FROM profiles WHERE id=$1',[staffId])).rows[0];
   assert.deepEqual(await shift(), {status:'active',availability_status:'unavailable'});
   await staff.getByRole('heading',{name:'Staff Status: Unavailable'}).waitFor();

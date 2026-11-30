@@ -66,7 +66,7 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
     console.log('Disposable PostgreSQL', settings.version, settings.zone);
     await pool.query(await readFile(new URL('./fixture.sql', import.meta.url), 'utf8'));
     const policies = await readMigration('20260331190904_23974c78-757f-4ead-ae11-bcfa4fa74c54.sql');
-    const tables = / ON public\.(appointments|customers|services|locations|capacity_settings|staff_actions|staff_notification_queue) /;
+    const tables = / ON public\.(appointments|customers|services|locations|capacity_settings|staff_actions|staff_notification_queue|appointment_history|appointment_reminders|queue_positions|customer_surveys|voice_notifications|notification_logs|customer_notes|customer_communications|capacity_waitlist|capacity_events) /;
     await pool.query(policies.split('\n').filter(line => line.startsWith('CREATE POLICY') && tables.test(line)).join('\n'));
     for (const name of [
       '20260906190000_public_queue_rpcs.sql', '20260906191000_queue_window_and_stale_cleanup.sql',
@@ -78,6 +78,7 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
       '20261129185945_manager_report_scope.sql', '20261129192207_staff_appointment_commands.sql',
       '20261129194318_global_service_queue_revisions.sql', '20261129201432_queue_revision_token.sql',
       '20261129214211_default_off_shift.sql', '20261129223130_scheduled_kiosk_arrival.sql',
+      '20261130032918_explicit_staff_offices_and_handoff.sql',
     ]) await pool.query(await readMigration(name));
     await pool.query(`CREATE TRIGGER appointment_capacity AFTER INSERT OR UPDATE OR DELETE ON appointments
       FOR EACH ROW EXECUTE FUNCTION public.update_location_capacity()`);
@@ -89,6 +90,7 @@ export async function withCluster(run, verifyRestore, advanceToPoint) {
     for (const id of [ids.staff, ids.other]) {
       await pool.query("INSERT INTO profiles VALUES ($1,'available')", [id]);
       await pool.query("INSERT INTO user_roles VALUES ($1,'staff')", [id]);
+      await pool.query('INSERT INTO queue_private.staff_offices VALUES ($1,$2)',[id,ids.site]);
     }
     const apiPassword = randomBytes(32).toString('hex');
     await pool.query(`ALTER ROLE authenticator PASSWORD '${apiPassword}'`);

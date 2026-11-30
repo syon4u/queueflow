@@ -8,6 +8,10 @@ export async function verifyStaffCommands({pool,ids,query}) {
   await pool.query("INSERT INTO customers(id,first_name,last_name,phone) VALUES ($1,'Desk','Fixture','2025550188')",[customer]);
   await pool.query('INSERT INTO profiles(id) VALUES ($1)',[power]);
   await pool.query("INSERT INTO user_roles VALUES ($1,'power_user')",[power]);
+  for (const clerk of [ids.staff,ids.other]) {
+    await pool.query('INSERT INTO queue_private.staff_offices VALUES ($1,$2)',[clerk,office]);
+  }
+  await pool.query("INSERT INTO appointments(customer_id,service_id,location_id,status,scheduled_time) VALUES ($1,$2,$3,'completed','2030-02-01')",[customer,service,office]);
   const args=[ticket,customer,service,office,'2045-03-03T10:00:00Z',null,'Fixture'];
   const book=(values=args,actor=ids.staff)=>query('staff_book_existing_customer($1,$2,$3,$4,$5,$6,$7)',values,actor);
   const act=(action,status,time,actor=ids.staff)=>query('staff_apply_appointment_action($1,$2,$3,$4)',[ticket,action,status,time],actor);

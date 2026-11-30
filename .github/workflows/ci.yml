@@ -65,6 +65,8 @@ jobs:
           npm --prefix tests/integration run test:browser -- --employees --firefox
           npm --prefix tests/integration run test:browser -- --staff-table
           npm --prefix tests/integration run test:browser -- --staff-table --firefox
+          QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --staff-offices
+          QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --staff-offices --firefox
       - name: Test account activation and recovery with local Auth
         env:
           GOTRUE_BIN: ${{ runner.temp }}/queueflow-auth/auth

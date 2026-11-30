@@ -6,6 +6,13 @@
     "on_break": "On Break",
     "in_meeting": "In Meeting"
   },
+  "queueOffice": "Queue office",
+  "allOffices": "All assigned offices",
+  "noOffice": "No staff office is assigned to this account.",
+  "officeLoadFailed": "Assigned offices could not be loaded.",
+  "takeOver": "Take over {{name}} · #{{ticket}}",
+  "handoffAccepted": "You are now serving this visit.",
+  "handoffUnavailable": "The handoff is no longer available. Refresh the queue.",
   "alertsUnavailable": "Notifications could not be loaded.",
   "noAlerts": "No current notifications.",
   "deviceAlerts": "Enable device notifications",

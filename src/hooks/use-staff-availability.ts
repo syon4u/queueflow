@@ -8,7 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 export type AvailabilityStatus = 'available' | 'unavailable' | 'on_break' | 'in_meeting';
 
 export function useMyStaffShift() {
-  const { user } = useAuth();
+  const { user, roles } = useAuth();
   const query = useQuery({
     queryKey: ['staff-availability', user?.id],
     queryFn: async () => {
@@ -30,7 +30,7 @@ export function useMyStaffShift() {
   const stored = query.data?.availability_status;
   const status: AvailabilityStatus = stored === 'available' || stored === 'on_break' || stored === 'in_meeting'
     ? stored : 'unavailable';
-  return { ...query, status, canTakeTicket: query.isSuccess && status === 'available' };
+  return { ...query, status, canTakeTicket: roles.some(role => role === 'staff' || role === 'admin') && query.isSuccess && status === 'available' };
 }
 
 export const useStaffAvailability = () => {

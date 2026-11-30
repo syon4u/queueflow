@@ -91,3 +91,26 @@ GRANT SELECT ON user_profiles TO authenticated;
 ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY fixture_role_directory ON user_roles FOR SELECT TO authenticated
   USING (public.get_current_user_role() IN ('admin','power_user'));
+
+-- Project the linkage columns of the historical staff detail tables used by office RLS.
+CREATE TABLE appointment_history (appointment_id uuid);
+ALTER TABLE appointment_history ENABLE ROW LEVEL SECURITY;
+CREATE TABLE appointment_reminders (appointment_id uuid);
+ALTER TABLE appointment_reminders ENABLE ROW LEVEL SECURITY;
+CREATE TABLE queue_positions (appointment_id uuid, location_id uuid);
+ALTER TABLE queue_positions ENABLE ROW LEVEL SECURITY;
+CREATE TABLE customer_surveys (appointment_id uuid, customer_id uuid);
+ALTER TABLE customer_surveys ENABLE ROW LEVEL SECURITY;
+CREATE TABLE voice_notifications (appointment_id uuid, customer_id uuid);
+ALTER TABLE voice_notifications ENABLE ROW LEVEL SECURITY;
+CREATE TABLE notification_logs (appointment_id uuid, customer_id uuid);
+ALTER TABLE notification_logs ENABLE ROW LEVEL SECURITY;
+CREATE TABLE customer_notes (customer_id uuid);
+ALTER TABLE customer_notes ENABLE ROW LEVEL SECURITY;
+CREATE TABLE customer_communications (customer_id uuid);
+ALTER TABLE customer_communications ENABLE ROW LEVEL SECURITY;
+CREATE TABLE capacity_waitlist (location_id uuid, customer_id uuid);
+ALTER TABLE capacity_waitlist ENABLE ROW LEVEL SECURITY;
+CREATE TABLE capacity_events (location_id uuid);
+ALTER TABLE capacity_events ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON appointment_history, appointment_reminders, queue_positions, customer_surveys, voice_notifications, notification_logs, customer_notes, customer_communications, capacity_waitlist, capacity_events TO authenticated;

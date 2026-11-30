@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/context/AuthContext';
+import { useStaffOffices } from '@/hooks/useStaffOffices';
 import { useRetryableBooking } from '@/hooks/useBookingRequest';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -79,18 +80,7 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
     }
   });
 
-  // Fetch locations
-  const { data: locations } = useQuery({
-    queryKey: ['locations'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('locations')
-        .select('*');
-      
-      if (error) throw error;
-      return data || [];
-    }
-  });
+  const { data: locations, isError: officesFailed, refetch: refreshOffices } = useStaffOffices();
 
   const booking = useRetryableBooking('staff:' + user?.id, async (data: AppointmentFormData, id) => {
     const scheduled = new Date(data.scheduledDate + 'T' + data.scheduledTime);
@@ -207,7 +197,7 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
                 <SelectValue placeholder={t('appointments.selectService')} />
               </SelectTrigger>
               <SelectContent>
-                {services?.filter(service => service.is_active && (!formData.locationId || !service.location_id || service.location_id === formData.locationId)).map((service) => (
+                {services?.filter(service => service.is_active && locations?.some(office => !service.location_id || service.location_id === office.id) && (!formData.locationId || !service.location_id || service.location_id === formData.locationId)).map((service) => (
                   <SelectItem key={service.id} value={service.id}>
                     {service.name} ({service.duration} min)
                   </SelectItem>
@@ -218,8 +208,10 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
 
           {/* Location Selection */}
           <div className="space-y-2">
+            {officesFailed && <p role="alert">{t('staff.officeLoadFailed')}</p>}
             <Label htmlFor="staff-book-location">{t('appointments.location')}</Label>
             <Select
+              onOpenChange={open => { if (open) void refreshOffices(); }}
               value={formData.locationId}
               onValueChange={(value) => setFormData(prev => ({ ...prev, locationId: value }))}
             >

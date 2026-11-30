@@ -1,5 +1,7 @@
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { useStaffOffices } from '@/hooks/useStaffOffices';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -24,17 +26,36 @@ export const QueueOperationsPanel: React.FC<QueueOperationsPanelProps> = ({
   showAdvancedControls = false 
 }) => {
   const { 
-    currentCustomer, 
+    customers, currentCustomer, locationId, setLocationId, takeOverVisit,
     callNextCustomer, 
     markAsServed, 
     markAsNoShow, 
     isLoading,
     stats 
   } = useQueue();
+  const { t } = useTranslation();
+  const offices = useStaffOffices();
   const { canTakeTicket } = useMyStaffShift();
 
   return (
     <div className="space-y-4">
+      {variant === 'staff' && <div className="space-y-2">
+        {offices.isError && <p role="alert">{t('staff.officeLoadFailed')}</p>}
+        {offices.data?.length === 0 && <p role="status">{t('staff.noOffice')}</p>}
+        {offices.data && offices.data.length > 0 && <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="queue-office">{t('staff.queueOffice')}</label>
+          <select id="queue-office" onFocus={() => { void offices.refetch(); }} className="rounded-md border bg-background p-2" value={locationId} disabled={isLoading || !!currentCustomer}
+            onChange={event => setLocationId(event.target.value)}>
+            <option value="">{offices.data.length === 1 ? offices.data[0].name : t('staff.allOffices')}</option>
+            {offices.data.length > 1 && offices.data.map(office => <option key={office.id} value={office.id}>{office.name}</option>)}
+          </select>
+        </div>}
+      </div>}
+      {!currentCustomer && canTakeTicket && customers.filter(customer => customer.handoffAvailable).map(customer => (
+        <Button key={customer.id} onClick={() => takeOverVisit(customer)} disabled={isLoading}>
+          {t('staff.takeOver', { name: customer.name, ticket: customer.id.slice(-8).toUpperCase() })}
+        </Button>
+      ))}
       {/* Current Customer Being Served */}
       {currentCustomer && (
         <Card className="border-green-500 bg-gradient-to-r from-green-50 to-green-100">

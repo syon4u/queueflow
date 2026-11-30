@@ -7,6 +7,7 @@ export async function checkQueueLoad({pool, ids, page, api, token, connected}) {
   await pool.query('UPDATE locations SET max_capacity=80 WHERE id=$1',[ids.site]);
   await pool.query("INSERT INTO locations VALUES ($1,'Second Office','Other Lane','open',10,1,0)",[branch]);
   await pool.query("INSERT INTO services(id,name,location_id,duration) VALUES ($1,'Express',NULL,12)",[express]);
+  await pool.query('INSERT INTO queue_private.staff_offices VALUES ($1,$2)',[ids.staff,branch]);
   const [staff, board, second] = await Promise.all([
     page('/staff',ids.staff),page('/digital-signage?location='+ids.site),page('/digital-signage?location='+branch),
   ]);

@@ -1,4 +1,5 @@
 
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/hooks/use-toast';
@@ -9,6 +10,7 @@ import { Customer } from './types';
 export const useQueueOperations = (customers: Customer[], currentCustomer: Customer | null) => {
   const [isLoading, setIsLoading] = useState(false);
   const [pendingCallRequest, setPendingCallRequest] = useState(false);
+  const { t } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -76,6 +78,22 @@ export const useQueueOperations = (customers: Customer[], currentCustomer: Custo
     }
   }, [pendingCallRequest, currentCustomer, isLoading, callNextCustomer]);
 
+  const takeOverVisit = async (ticket: Customer) => {
+    if (!ticket.assignedStaffId || !ticket.startedAt || ticket.handoffVersion == null) return;
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.rpc('staff_take_over_visit', {
+        p_visit: ticket.id, p_from: ticket.assignedStaffId, p_started: ticket.startedAt, p_version: ticket.handoffVersion,
+      });
+      if (error) throw error;
+      toast({ title: t('staff.handoffAccepted'), description: ticket.name });
+    } catch {
+      toast({ title: t('staff.handoffUnavailable'), variant: 'destructive' });
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ['queue-appointments', user?.id] });
+      setIsLoading(false);
+    }
+  };
   const markAsServed = async () => {
     if (currentCustomer) await transition(currentCustomer, 'mark_served');
   };
@@ -112,6 +130,7 @@ export const useQueueOperations = (customers: Customer[], currentCustomer: Custo
     pendingCallRequest,
     addCustomer,
     callNextCustomer,
+    takeOverVisit,
     markAsServed,
     markAsNoShow,
     removeCustomer,

@@ -19,12 +19,13 @@ export const useQueue = () => {
 export const QueueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const [queueStatus, setQueueStatus] = useState<'open' | 'closed'>('open');
-  const [locationId] = useState('default-location');
+  const [locationId, setLocationId] = useState('');
 
   // Get queue data from database
-  const { customers, queueConnection, queueReady, queueReadFailed, refreshQueue } = useQueueData();
+  const { customers: allCustomers, queueConnection, queueReady, queueReadFailed, refreshQueue } = useQueueData();
 
-  const currentCustomer = customers.find(c => c.status === 'serving' && c.assignedStaffId === user?.id) ?? null;
+  const customers = locationId ? allCustomers.filter(customer => customer.locationId === locationId) : allCustomers;
+  const currentCustomer = allCustomers.find(c => c.status === 'serving' && c.assignedStaffId === user?.id) ?? null;
 
   // Calculate stats
   const stats = useQueueStats(customers);
@@ -34,6 +35,7 @@ export const QueueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     isLoading,
     addCustomer,
     callNextCustomer,
+    takeOverVisit,
     markAsServed,
     markAsNoShow,
     removeCustomer,
@@ -56,8 +58,10 @@ export const QueueProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       stats,
       queueStatus,
       locationId,
+      setLocationId,
       addCustomer,
       callNextCustomer,
+      takeOverVisit,
       markAsServed,
       markAsNoShow,
       removeCustomer,

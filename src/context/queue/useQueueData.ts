@@ -7,6 +7,7 @@ import type { Database } from '@/integrations/supabase/types';
 
 type DailyRow = Pick<Database['public']['Tables']['appointments']['Row'],
   'id' | 'status' | 'location_id' | 'check_in_time' | 'start_time' | 'created_at' | 'notes' | 'assigned_staff_id'> & {
+    handoff_available: boolean; handoff_version: number;
     first_name: string | null; last_name: string | null; email: string | null; phone: string | null;
     service_name: string | null; duration: number | null;
   };
@@ -53,6 +54,9 @@ export const useQueueData = () => {
         joinedAt: appointment.check_in_time ? new Date(appointment.check_in_time) : new Date(appointment.created_at),
         calledAt: appointment.start_time ? new Date(appointment.start_time) : undefined,
         notes: appointment.notes,
+        handoffVersion: appointment.handoff_version,
+        handoffAvailable: appointment.handoff_available,
+        startedAt: appointment.start_time,
         assignedStaffId: appointment.assigned_staff_id
       }));
     },
