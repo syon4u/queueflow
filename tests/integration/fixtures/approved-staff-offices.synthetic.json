@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "project": "abcdefghijklmnopqrst",
+  "approval": "SYNTHETIC-ONLY-001",
+  "assignments": [
+    {
+      "staff_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "location_id": "bbbbbbbb-0000-4000-8000-000000000001"
+    },
+    {
+      "staff_id": "aaaaaaaa-0000-4000-8000-000000000001",
+      "location_id": "bbbbbbbb-0000-4000-8000-000000000002"
+    },
+    {
+      "staff_id": "aaaaaaaa-0000-4000-8000-000000000002",
+      "location_id": "bbbbbbbb-0000-4000-8000-000000000002"
+    }
+  ]
+}

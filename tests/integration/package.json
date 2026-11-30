@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node database.mjs && node reconciliation.mjs && node restore.mjs",
+    "test": "node database.mjs && node staff-roster-preflight.mjs && node reconciliation.mjs && node restore.mjs",
     "test:browser": "node browser.mjs"
   },
   "devDependencies": {
