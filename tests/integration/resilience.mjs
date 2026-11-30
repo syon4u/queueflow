@@ -19,7 +19,7 @@ export async function verifyOutage({ page, pool, ids, sockets, origin }) {
     if (request.url() === queuePath) reads++;
   });
   const row = name => tab.getByRole('row').filter({hasText: name + ' Fixture'});
-  const banner = tab.locator('[data-queue-connection]');
+  const banner = tab.locator('[data-queue-connection] p');
   await row('Before').waitFor();
   await delay(600);
   assert.ok(sockets.subscribed(screen));

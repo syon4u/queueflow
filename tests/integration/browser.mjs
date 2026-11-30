@@ -18,7 +18,7 @@ import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
 import { seedReport, checkReport } from './reports.mjs';
 import { checkAccounts } from './accounts.mjs';
-import { scan, issues, focusError, checkTicket, checkLocalizedStatus } from './accessibility.mjs';
+import { scan, issues, focusError, checkTicket, trackCustomerStatus, checkCustomerPosition, checkConnectionAnnouncements, checkLocalizedStatus } from './accessibility.mjs';
 import { queueSockets } from './realtime.mjs';
 import { withCluster, freePort } from './cluster.mjs';
 
@@ -238,9 +238,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     if (connected) await staff.getByRole('status').getByText(/joined the queue/).waitFor();
     const statusB = await page('/status');
     await statusB.locator('#confirmation').fill(walk.confirmation_code);
-    await statusB.getByRole('button', { name: 'Find My Status' }).click();
+    const statusRegions = await trackCustomerStatus(statusB);
+    await statusB.locator('#confirmation').press('Enter');
     await statusB.getByText('#2', { exact: true }).waitFor();
     await statusB.getByText(/37 min wait/).waitFor();
+    await checkCustomerPosition(statusB, statusRegions, 2, 37);
     for (const [name,id] of [['Alpha Sample',lostId],['Beta Example',walk.appointment_id]]) {
       assert.equal(await row(name).count(),1);
       assert.equal(await ticket(sign,id).count(),1);
@@ -275,6 +277,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       observed('customer B moved to #1', atServed, () => statusB.getByText('#1', {exact:true}).waitFor()),
     ]);
     await statusB.getByText(/0 min wait/).waitFor();
+    await checkCustomerPosition(statusB, statusRegions, 1, 0);
     await row('Beta Example').getByText('0 min', {exact:true}).first().waitFor();
     await sign.getByText('0 min estimated wait', {exact:true}).waitFor();
     assert.equal(await row('Beta Example').count(),1);
@@ -284,10 +287,11 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM appointments')).rows[0].n,2);
     assert.equal(sockets.deliveries > 0, connected);
     console.log('PASS two distinct tickets, 37-minute wait to zero, no page reloads');
+    if (connected) await checkTicket(kiosk, walk.confirmation_code, () => pool.query(
+      'UPDATE appointments SET status=status WHERE id=$1', [walk.appointment_id]));
+    await checkConnectionAnnouncements(statusB, statusRegions, sockets, connected);
+    await statusRegions.dispose();
     if (connected) {
-      await statusB.getByRole('status').filter({hasText:'Position 1. Estimated wait 0 minutes.'}).waitFor();
-      await checkTicket(kiosk, walk.confirmation_code, () => pool.query(
-        'UPDATE appointments SET status=status WHERE id=$1', [walk.appointment_id]));
       await scan(statusB,'remote live status');
       await checkLocalizedStatus(page,origin,walk.confirmation_code);
       const lookup = await page('/appointment-lookup');

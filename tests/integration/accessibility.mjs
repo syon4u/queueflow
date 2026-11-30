@@ -75,6 +75,86 @@ export async function checkTicket(kiosk, code, changeQueue) {
   console.log('PASS keyboard print failure and retry, PDF rendering, ticket extension and private reset',elapsed+'ms');
 }
 
+// Keep references from before the receipt lookup. A replacement live region with
+// identical attributes or text must fail the same-node assertions.
+export async function trackCustomerStatus(tab) {
+  return tab.evaluateHandle(() => {
+    const notice = document.querySelector('[data-queue-connection]');
+    const ticket = document.querySelector('p[role="status"][aria-live="polite"].sr-only');
+    const field = document.querySelector('#confirmation');
+    for (const region of [notice, ticket]) {
+      if (!region || region.getAttribute('role') !== 'status' || region.getAttribute('aria-live') !== 'polite' ||
+          region.getAttribute('aria-atomic') !== 'true' || region.textContent !== '') {
+        throw Error('Expected an empty, polite, atomic status region before lookup');
+      }
+    }
+    if (field !== document.activeElement) throw Error('Expected keyboard focus in confirmation field');
+    const state = { notice, ticket, field, noticeWrites: [], ticketWrites: [], focusMoved: false };
+    for (const [node, writes] of [[notice, state.noticeWrites], [ticket, state.ticketWrites]]) {
+      new MutationObserver(() => writes.push(node.textContent))
+        .observe(node, { childList: true, characterData: true, subtree: true });
+    }
+    document.addEventListener('focusin', event => {
+      if (event.target !== field) state.focusMoved = true;
+    });
+    return state;
+  });
+}
+
+export async function checkCustomerPosition(tab, tracker, position, minutes) {
+  const message = 'In Queue. Position ' + position + '. Estimated wait ' + minutes + ' minutes.';
+  await tab.getByRole('status').filter({ hasText: message }).waitFor();
+  assert.equal(await tracker.evaluate(state => state.ticket.textContent), message);
+  assert.ok(await tracker.evaluate(state => state.ticket.isConnected && state.notice.isConnected &&
+    state.field === document.activeElement && !state.focusMoved));
+}
+
+export async function checkConnectionAnnouncements(tab, tracker, sockets, connected) {
+  const { queuePolling, queueStale } = JSON.parse(await readFile(new URL('../../src/i18n/locales/en/common.json', import.meta.url)));
+  const notice = tab.locator('[data-queue-connection]');
+  const probe = '**/rpc/queue_revision_token';
+  let failProbe = false;
+  await tab.route(probe, route => failProbe
+    ? route.fulfill({status:503, json:{message:'Synthetic revision outage'}})
+    : route.continue());
+  if (connected) {
+    assert.equal(await notice.getAttribute('data-queue-connection'), 'live');
+    sockets.interrupt(tab.context());
+  }
+  await notice.getByText(queuePolling, {exact:true}).waitFor();
+  assert.equal(await tracker.evaluate(state => state.notice.textContent), queuePolling);
+  assert.ok((await notice.ariaSnapshot()).includes(queuePolling));
+  const writes = await tracker.evaluate(state => ({ notice: state.noticeWrites.slice(), ticket: state.ticketWrites.slice() }));
+  assert.deepEqual(writes.notice, [queuePolling], 'first warning entered the original empty region once');
+
+  // Two completed fallback polls of the same revision precede a distinct failure.
+  // Recording every subtree mutation also catches a rewrite with identical text.
+  const revision = async () => {
+    const response = await tab.waitForResponse(r => r.url().endsWith('/rpc/queue_revision_token'));
+    assert.ok(response.ok());
+    return response.json();
+  };
+  const baseline = await revision();
+  assert.equal(typeof baseline, 'string');
+  assert.equal(await revision(), baseline);
+  failProbe = true;
+  await notice.getByText(queueStale, {exact:true}).waitFor();
+  assert.ok((await notice.ariaSnapshot()).includes(queueStale));
+  failProbe = false;
+  await notice.getByText(queuePolling, {exact:true}).waitFor();
+  await tab.unroute(probe);
+  const expected = [queuePolling, queueStale, queuePolling];
+  if (connected) {
+    sockets.resume(tab.context());
+    await tab.locator('[data-queue-connection="live"]').waitFor({state:'attached'});
+    expected.push('');
+  }
+  assert.deepEqual(await tracker.evaluate(state => state.noticeWrites), expected);
+  assert.deepEqual(await tracker.evaluate(state => state.ticketWrites), writes.ticket);
+  await checkCustomerPosition(tab, tracker, 1, 0);
+  console.log('PASS persistent polite atomic status regions, position 2/37 to 1/0, polling and stale, equal polls without text churn, retained keyboard focus');
+}
+
 export async function checkLocalizedStatus(page, origin, code) {
   for (const lang of ['es','ht','pt']) {
     const catalog = JSON.parse(await readFile(new URL('../../src/i18n/locales/'+lang+'.json',import.meta.url),'utf8')).public;

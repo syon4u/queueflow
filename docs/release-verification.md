@@ -29,6 +29,18 @@ The connected browser run tests ordinary staff break, reload and return. The SQL
 
 The browser suite checks focus on validation and confirmation, linked error descriptions, status announcements, keyboard activation, and seven customer-facing states with axe-core’s WCAG 2.0 and 2.1 A/AA tags. It checks receipt recovery during a failed lookup, print retry and rendered PDF, extension of the shared kiosk’s 30-second deadline, and clearing the receipt on expiry. The catalog case books a global service at a second office, checks the first office’s duration override and verifies one kiosk walk-in after a lost committed response. It also exercises a failed catalog read and the browser’s local date near midnight. Language cases check English, Spanish, Haitian Creole and Portuguese. Automated scans and browser accessibility snapshots cover these states. Physical screen readers, low-vision use, touch kiosks and physical printing/scanning still require device testing.
 
+### Customer status speech rehearsal
+
+The two-customer browser journey observes the original polite, atomic connection and ticket regions from before receipt lookup. It checks text mutations, accessible status text, focus, repeated equal revision responses and polling/stale recovery. These are browser observations. Actual speech needs a screen reader and browser pairing. [W3C ARIA22 procedure](https://www.w3.org/WAI/WCAG21/Techniques/aria/ARIA22#tests)
+
+For a manual pass, use an isolated synthetic office and a test browser with VoiceOver/Safari or an equivalent screen reader. Keep the customer tab in the foreground and control staff and test network conditions from a separate session.
+
+1. Check in A for a 37-minute service, then B for an 8-minute service. In B’s `/status` page, type B’s receipt and press Enter in the confirmation field. Listen for the queue state, position 2 and estimated wait of 37 minutes. Leave keyboard focus in the field.
+2. Have staff call and complete A. Listen for B’s position 1 and estimated wait of 0 minutes. Confirm focus stays in the field. Allow each polite message to finish before the next change.
+3. Use the fixture transport or a test proxy on B’s session to close the existing Realtime socket and hold reconnects while receipt and revision reads succeed. Listen for “Live updates are interrupted. Checking the queue periodically.” After at least two successful polls with the same revision, check for silence from both regions.
+4. Fail the next revision read in B’s session. Listen for “Queue updates are unavailable. The displayed queue may be out of date.” Restore successful polls and listen for the polling message once. Restore the socket and confirm the warning clears after catch-up and keyboard focus stays in the field.
+5. Record the browser, OS, screen reader and versions, language, spoken phrases, any repeat or omission, and the focused control. This speech rehearsal is pending.
+
 ## Local Auth and employee browser gates
 
 Run the following commands with the pinned local binaries from the CI workflow. For Auth, extract both the executable and migrations from the same checksum-verified v2.177.0 archive and set `GOTRUE_BIN` to the executable. Install Playwright Firefox or set `FIREFOX_BIN`.
