@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/context/AuthContext';
 import { useStaffOffices } from '@/hooks/useStaffOffices';
 import { useRetryableBooking } from '@/hooks/useBookingRequest';
+import { bookingInstant } from '@/utils/businessHours';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -83,8 +84,8 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
   const { data: locations, isError: officesFailed, refetch: refreshOffices } = useStaffOffices();
 
   const booking = useRetryableBooking('staff:' + user?.id, async (data: AppointmentFormData, id) => {
-    const scheduled = new Date(data.scheduledDate + 'T' + data.scheduledTime);
-    if (!Number.isFinite(scheduled.getTime())) throw Error('Date and time are required');
+    const scheduled = bookingInstant(data.scheduledDate, data.scheduledTime);
+    if (!scheduled) throw Error('Invalid local booking time');
     const { error } = await supabase.rpc('staff_book_existing_customer', {
       p_id:id, p_customer:data.customerId, p_service:data.serviceId, p_location:data.locationId,
       p_time:scheduled.toISOString(), p_reason:data.reasonForVisit || null, p_notes:data.notes || null,
@@ -115,7 +116,8 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
     onError: (error) => {
       toast({
         title: t('common.error'),
-        description: t('appointments.createError'),
+        description: error?.message === 'Outside office booking hours' ? t('admin.calendar.bookingClosed')
+          : error?.message === 'Invalid local booking time' ? t('admin.calendar.invalidTime') : t('appointments.createError'),
         variant: 'destructive',
       });
       console.error('Error creating appointment:', error);
@@ -238,7 +240,7 @@ export const CreateAppointmentDialog: React.FC<CreateAppointmentDialogProps> = (
 
           {/* Time Selection */}
           <div className="space-y-2">
-            <Label htmlFor="time">{t('appointments.time')}</Label>
+            <Label htmlFor="time">{t('appointments.time')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</Label>
             <Input
               id="time"
               type="time"

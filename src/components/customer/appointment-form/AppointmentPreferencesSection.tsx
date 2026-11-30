@@ -34,7 +34,7 @@ const AppointmentPreferencesSection = ({ invalidId, formData, updateField }: App
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="preferredTime">{t('public.booking.preferences.preferredTime')}</Label>
+          <Label htmlFor="preferredTime">{t('public.booking.preferences.preferredTime')} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</Label>
           <Input
             id="preferredTime" aria-invalid={invalidId === 'preferredTime'} aria-describedby={invalidId === 'preferredTime' ? 'booking-error' : undefined}
             type="time"

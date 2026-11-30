@@ -2065,6 +2065,8 @@ export type Database = {
       }
     }
     Functions: {
+      admin_calendar_offices: { Args: Record<never, never>; Returns: Json }
+      admin_office_calendar: { Args: { p_office: string; p_revision: number; p_schedule: Json; p_receipt?: string | null }; Returns: Json }
       my_staff_office_ids: { Args: Record<string, never>; Returns: string[] };
       staff_take_over_visit: { Args: { p_visit: string; p_from: string; p_started: string; p_version: number }; Returns: boolean };
       queue_revision_token: { Args: { p_location?: string | null }; Returns: string };

@@ -99,6 +99,8 @@ const statusLabel = (dbStatus: string) => {
 // The RAISE EXCEPTION messages from supabase/migrations/20260906190000_public_queue_rpcs.sql,
 // mapped to translation keys so the customer sees them in their language.
 const DB_MESSAGES: Array<[RegExp, string, (m: RegExpMatchArray) => Record<string, unknown>]> = [
+  [/^Outside office booking hours$/, 'admin.calendar.bookingClosed', () => ({})],
+  [/^Walk-ins are closed at this office$/, 'admin.calendar.walkClosed', () => ({})],
   [/^First and last name are required$/, 'public.errors.db.nameRequired', () => ({})],
   [/^A valid phone number is required$/, 'public.errors.db.phoneRequired', () => ({})],
   [/^This appointment slot is full$/, 'public.errors.db.fullSlot', () => ({})],

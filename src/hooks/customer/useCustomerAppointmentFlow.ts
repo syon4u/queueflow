@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicAppointment } from '@/lib/publicQueue';
 import { useBookingRequest } from '@/hooks/useBookingRequest';
-import { getNextBusinessDay } from '@/utils/businessHours';
+import { bookingInstant } from '@/utils/businessHours';
 import { CustomerAppointmentData } from './useSimpleAppointmentForm';
 
 export const useCustomerAppointmentFlow = () => {
@@ -18,10 +18,8 @@ export const useCustomerAppointmentFlow = () => {
     setErrorMessage(null);
 
     try {
-      const scheduledDateTime =
-        customerData.preferredDate && customerData.preferredTime
-          ? new Date(`${customerData.preferredDate}T${customerData.preferredTime}`)
-          : getNextBusinessDay(new Date());
+      const scheduledDateTime = bookingInstant(customerData.preferredDate, customerData.preferredTime);
+      if (!scheduledDateTime) throw new Error(t('admin.calendar.invalidTime'));
 
       const appointment = await bookingRequest.submit({
         firstName: customerData.firstName,

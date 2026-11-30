@@ -1,4 +1,14 @@
 
+import { format } from 'date-fns';
+
+/** Return the selected device-local instant only if the wall clock time exists. */
+export function bookingInstant(date: string | undefined, time: string): Date | null {
+  if (!date || !time) return null;
+  const wall = date + 'T' + time;
+  const instant = new Date(wall);
+  return Number.isFinite(instant.getTime()) && format(instant, "yyyy-MM-dd'T'HH:mm") === wall ? instant : null;
+}
+
 export interface BusinessHours {
   start: number; // 9 for 9 AM
   end: number;   // 17 for 5 PM

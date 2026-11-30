@@ -2,10 +2,10 @@
 WITH relations AS (
   SELECT c.*, format('%I.%I', n.nspname, c.relname) AS path, n.nspname AS schema_name
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname IN ('public', 'queue_private', 'auth') AND c.relkind IN ('r','p','v','m','S','f')
+  WHERE n.nspname IN ('public', 'queue_private', 'calendar_private', 'auth') AND c.relkind IN ('r','p','v','m','S','f')
 ), inventory(kind, name, definition) AS (
   SELECT 'schema', quote_ident(nspname), jsonb_build_array(pg_get_userbyid(nspowner), nspacl)
-  FROM pg_namespace WHERE nspname IN ('public','queue_private','auth')
+  FROM pg_namespace WHERE nspname IN ('public','queue_private', 'calendar_private','auth')
   UNION ALL
   SELECT 'relation', path, jsonb_build_array(relkind, relrowsecurity, relforcerowsecurity, relreplident,
     pg_get_userbyid(relowner), relacl, reloptions, CASE WHEN relkind IN ('v','m') THEN pg_get_viewdef(oid) END)
@@ -34,16 +34,16 @@ WITH relations AS (
   SELECT 'routine', p.oid::regprocedure::text, jsonb_build_array(pg_get_functiondef(p.oid),
     pg_get_userbyid(p.proowner), p.proacl, p.prosecdef, p.proconfig)
   FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-  WHERE n.nspname IN ('public','queue_private') AND p.prokind IN ('f','p','w')
+  WHERE n.nspname IN ('public','queue_private', 'calendar_private') AND p.prokind IN ('f','p','w')
   UNION ALL
   SELECT 'enum', t.oid::regtype::text, jsonb_agg(e.enumlabel ORDER BY e.enumsortorder)
   FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace JOIN pg_enum e ON e.enumtypid=t.oid
-  WHERE n.nspname IN ('public','queue_private') GROUP BY t.oid
+  WHERE n.nspname IN ('public','queue_private', 'calendar_private') GROUP BY t.oid
   UNION ALL
   SELECT 'default grants', format('%I/%I/%s',pg_get_userbyid(d.defaclrole),coalesce(n.nspname,'*'),d.defaclobjtype),
     to_jsonb(d.defaclacl)
   FROM pg_default_acl d LEFT JOIN pg_namespace n ON n.oid=d.defaclnamespace
-  WHERE d.defaclnamespace=0 OR n.nspname IN ('public','queue_private','auth')
+  WHERE d.defaclnamespace=0 OR n.nspname IN ('public','queue_private', 'calendar_private','auth')
   UNION ALL
   SELECT 'api role', rolname, jsonb_build_array(rolsuper,rolinherit,rolbypassrls,rolcanlogin)
   FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role','authenticator')
