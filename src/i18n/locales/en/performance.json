@@ -1,4 +1,19 @@
 {
+  "visits": {
+    "title": "Visits by final assignee",
+    "basis": "Durations run from recorded start to finish. The mean and median include completed visits with valid times, including visits left open overnight.",
+    "attribution": "After a handoff, the final assignee’s row includes the whole visit. Time worked by each clerk is unknown.",
+    "table": "Table",
+    "chart": "Duration chart",
+    "assignee": "Final assignee",
+    "completed": "Completed visits",
+    "timed": "Timed visits",
+    "median": "Median elapsed (min)",
+    "mean": "Mean elapsed (min)",
+    "noShows": "No-shows",
+    "empty": "No staff outcomes in this period.",
+    "noTimed": "No timed visits in this period."
+  },
   "dashboardTitle": "Performance Dashboard",
   "dashboardDescription": "View key performance indicators for staff and services.",
   "reports": "Performance Reports",

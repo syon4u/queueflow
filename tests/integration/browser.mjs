@@ -17,7 +17,7 @@ import { checkStaffTable } from './staff-table.mjs';
 import { checkOfficeCalendar } from './office-calendar-browser.mjs';
 import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
-import { seedReport, checkReport } from './reports.mjs';
+import { seedReport, checkReport, checkReportDuration } from './reports.mjs';
 import { checkAccounts } from './accounts.mjs';
 import { scan, issues, focusError, checkTicket, trackCustomerStatus, checkCustomerPosition, checkConnectionAnnouncements, checkLocalizedStatus } from './accessibility.mjs';
 import { queueSockets } from './realtime.mjs';
@@ -70,7 +70,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     const engine = process.argv.includes('--firefox') ? firefox : chromium;
     browser = await engine.launch({ executablePath: engine === chromium ? process.env.CHROMIUM_BIN : process.env.FIREFOX_BIN, headless:true });
     console.log('Browser', engine.name(), browser.version());
-    async function page(route, actor, timezoneId, viewport) {
+    async function page(route, actor, timezoneId, viewport, fixedTime) {
       const context = await browser.newContext({ serviceWorkers: 'block', timezoneId, viewport });
       if (native) {
         assert.equal(actor, undefined, 'Native sessions must come from Auth');
@@ -95,11 +95,13 @@ await withCluster(async ({ pool, ids, apiUri }) => {
             app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
         } });
       }
+      if (fixedTime) await context.clock.setFixedTime(fixedTime);
       const tab = await context.newPage();
       tab.setDefaultTimeout(45000);
       await tab.goto(origin + route);
       return tab;
     }
+    if (process.argv.includes('--report-duration')) { await checkReportDuration({page,pool,ids}); return; }
     if (process.argv.includes('--calendars')) { await checkOfficeCalendar({page,origin,pool,ids}); return; }
     if (native) { await checkNativeJourney({page, origin, pool, ids, inbox:services.inboxUrl}); return; }
     if (process.argv.includes('--arrivals')) { await checkKioskArrival({page,pool,ids,origin}); return; }

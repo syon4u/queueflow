@@ -285,6 +285,21 @@
     "title": "Pwofil"
   },
   "performance": {
+    "visits": {
+      "title": "Vizit pa dènye ajan ki te responsab la",
+      "basis": "Dire a soti nan lè yo anrejistre kòmansman vizit la rive nan lè yo anrejistre fen li. Mwayèn nan ak medyàn nan gen ladan vizit ki fini ak lè ki valab, menm sa ki te rete ouvè pandan lannuit.",
+      "attribution": "Lè yon lòt ajan pran relèv, tout dire vizit la parèt sou liy dènye ajan an. Tan chak ajan te travay la enkoni.",
+      "table": "Tablo",
+      "chart": "Grafik dire",
+      "assignee": "Dènye ajan ki te responsab",
+      "completed": "Vizit ki fini",
+      "timed": "Vizit ki gen dire",
+      "median": "Dire medyàn (min)",
+      "mean": "Dire mwayèn (min)",
+      "noShows": "Absans",
+      "empty": "Pa gen rezilta pou ajan yo nan peryòd sa a.",
+      "noTimed": "Pa gen vizit ki gen dire pou peryòd sa a."
+    },
     "dashboardTitle": "Tablo Pèfòmans",
     "dashboardDescription": "Gade metrik pèfòmans ak rapò",
     "reports": "Rapò Pèfòmans",

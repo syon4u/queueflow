@@ -285,6 +285,21 @@
     "title": "Perfil"
   },
   "performance": {
+    "visits": {
+      "title": "Visitas por responsável final",
+      "basis": "A duração vai do início ao fim registrados. A média e a mediana incluem visitas concluídas com horários válidos, mesmo as que ficaram abertas durante a noite.",
+      "attribution": "Após uma transferência, a visita inteira aparece na linha do responsável final. O tempo de trabalho de cada atendente é desconhecido.",
+      "table": "Tabela",
+      "chart": "Gráfico de duração",
+      "assignee": "Responsável final",
+      "completed": "Visitas concluídas",
+      "timed": "Visitas com duração",
+      "median": "Mediana da duração (min)",
+      "mean": "Média da duração (min)",
+      "noShows": "Ausências",
+      "empty": "Nenhum resultado por atendente neste período.",
+      "noTimed": "Nenhuma visita com duração registrada neste período."
+    },
     "dashboardTitle": "Painel de Desempenho",
     "dashboardDescription": "Visualize métricas de desempenho e relatórios",
     "reports": "Relatórios de Desempenho",

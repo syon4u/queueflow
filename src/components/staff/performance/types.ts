@@ -5,6 +5,9 @@ export interface StaffMetric {
   staff_name: string;
   appointments_served: number;
   average_service_time: number;
+  /** Available after the elapsed-visit reporting migration. */
+  duration_samples?: number;
+  median_elapsed_minutes?: number | null;
   no_shows: number;
 }
 

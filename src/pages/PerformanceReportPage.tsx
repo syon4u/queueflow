@@ -31,7 +31,18 @@ const PerformanceReportPage = () => {
   const downloadReport = () => {
     if (!report || failed || isLoading) return;
 
-    const jsonString = JSON.stringify(report);
+    const jsonString = JSON.stringify({
+      ...report,
+      staff_duration_definition: {
+        units: 'minutes',
+        population: 'Completed visits with start_time and end_time and a nonnegative elapsed duration. Open visits are excluded.',
+        attribution: 'The whole visit is grouped under the recorded assigned_staff_id, falling back to staff_id. Handoffs are not split.',
+        interval: 'Elapsed time from start_time to end_time, including time left open overnight. No upper cutoff.',
+        average_service_time: 'Arithmetic mean. The legacy numeric field is zero when there are no timed visits.',
+        median_elapsed_minutes: 'Median of the same durations, or null for no timed visits.',
+        duration_samples: 'Number of completed visits contributing to both duration statistics.',
+      },
+    });
     const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     

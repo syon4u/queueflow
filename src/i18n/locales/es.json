@@ -285,6 +285,21 @@
     "title": "Perfil"
   },
   "performance": {
+    "visits": {
+      "title": "Visitas por responsable final",
+      "basis": "La duración va del inicio al fin registrados. La media y la mediana incluyen visitas completadas con tiempos válidos, incluso si quedaron abiertas durante la noche.",
+      "attribution": "Tras un relevo, la visita completa figura en la fila del responsable final. Se desconoce el tiempo trabajado por cada empleado.",
+      "table": "Tabla",
+      "chart": "Gráfico de duración",
+      "assignee": "Responsable final",
+      "completed": "Visitas completadas",
+      "timed": "Visitas con duración",
+      "median": "Mediana de duración (min)",
+      "mean": "Media de duración (min)",
+      "noShows": "Inasistencias",
+      "empty": "No hay resultados del personal en este período.",
+      "noTimed": "No hay visitas con duración registrada en este período."
+    },
     "dashboardTitle": "Panel de Rendimiento",
     "dashboardDescription": "Ver métricas de rendimiento e informes",
     "reports": "Informes de Rendimiento",
