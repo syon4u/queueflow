@@ -15,13 +15,13 @@ export function useVisitorServiceText(serviceIds: readonly (string | null | unde
     enabled: ids.length > 0,
     staleTime: 60_000,
     retry: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const rows: Translation[] = [];
       // Keep each catalog query inside URL and PostgREST page limits.
       for (let offset = 0; offset < ids.length; offset += 100) {
         const { data, error } = await supabase.from('service_translations')
           .select('service_id,location_id,name,description').eq('language', language)
-          .in('service_id', ids.slice(offset, offset + 100));
+          .in('service_id', ids.slice(offset, offset + 100)).abortSignal(signal);
         if (error) throw error;
         rows.push(...data);
       }

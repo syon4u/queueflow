@@ -44,9 +44,16 @@ export async function checkKioskArrival({page, pool, ids, origin}) {
   await booking.getByText(visit.confirmation_code,{exact:true}).waitFor();
   const sibling = randomUUID();
   await pool.query("INSERT INTO appointments(id,customer_id,location_id,service_id,scheduled_time,status) SELECT $2,customer_id,location_id,service_id,scheduled_time + interval '1 day','scheduled' FROM appointments WHERE id=$1",[visit.appointment_id,sibling]);
+  const company = randomUUID();
+  await pool.query("INSERT INTO calendar_private.companies VALUES ($1,'Arrival fixture')",[company]);
+  await pool.query('INSERT INTO calendar_private.offices(location_id,company_id) VALUES ($1,$2)',[ids.site,company]);
+  const kioskLabel = 'Long Review at this office';
+  await pool.query("INSERT INTO service_translations(service_id,location_id,language,name) VALUES ($1,$2,'en',$3)",[ids.long,ids.site,kioskLabel]);
   const kiosk = await page('/kiosk');
   const start = async office => {
     await kiosk.getByRole('button',{name:new RegExp(office)}).press('Enter');
+    // Observe the catalog on the office selection screen before measuring scan-only requests.
+    if (office === 'Synthetic Office') await kiosk.getByText(kioskLabel,{exact:true}).waitFor();
     await kiosk.getByRole('button',{name:'Check in for a scheduled appointment',exact:true}).press('Enter');
     await kiosk.waitForFunction(()=>document.activeElement?.id === 'arrival-code');
   };
