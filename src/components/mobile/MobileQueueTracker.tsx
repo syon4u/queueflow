@@ -1,5 +1,6 @@
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 import React, { useState } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,8 @@ interface QueuePosition {
   estimated_wait_time_minutes?: number;
   current_wait_time_minutes?: number;
   customer_name: string;
+  service_id: string | null;
+  service_description: string | null;
   service_name: string;
   check_in_time?: string;
   ticket_number: string;
@@ -60,6 +63,8 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
         estimated_wait_time_minutes: appointment.estimated_wait_minutes,
         current_wait_time_minutes: currentWait,
         customer_name: customerName(appointment),
+        service_id: appointment.service_id,
+        service_description: appointment.service_description,
         service_name: appointment.service_name || t('public.mobileQueue.tracker.fallbackService'),
         check_in_time: appointment.check_in_time || undefined,
         ticket_number: appointment.ticket_number,
@@ -71,6 +76,9 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
   });
 
   useQueueRefresh(!!queueData?.location_id, queueData?.location_id, refetch);
+  const textFor = useVisitorServiceText([queueData?.service_id]);
+  const serviceText = textFor(queueData?.service_id, queueData?.location_id);
+  const instructions = serviceText?.description ?? queueData?.service_description;
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await queryClient.invalidateQueries({ queryKey: ['queue-position', appointmentId] });
@@ -233,8 +241,9 @@ export const MobileQueueTracker: React.FC<MobileQueueTrackerProps> = ({
           <CardContent className="space-y-3">
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-gray-600" />
-              <span className="text-sm">{queueData.service_name}</span>
+              <span className="text-sm">{serviceText?.name ?? queueData.service_name}</span>
             </div>
+            {instructions && <p className="text-sm">{instructions}</p>}
             <div className="text-sm text-gray-600">
               {t('public.mobileQueue.tracker.customer', { name: queueData.customer_name })}
             </div>

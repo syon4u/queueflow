@@ -1,5 +1,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,6 +40,9 @@ const AppointmentLookupPage: React.FC = () => {
     cancelAppointment,
     isCancelling
   } = useAppointmentLookup();
+  const textFor = useVisitorServiceText([appointment?.service_id]);
+  const serviceText = textFor(appointment?.service_id, appointment?.location_id);
+  const instructions = serviceText?.description ?? appointment?.service?.description;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,7 +237,8 @@ const AppointmentLookupPage: React.FC = () => {
                       <User className="h-5 w-5 text-gray-400 mt-0.5" />
                       <div>
                         <p className="font-medium text-gray-900">{t('public.lookup.service')}</p>
-                        <p className="text-sm text-gray-600">{appointment.service?.name}</p>
+                        <p className="text-sm text-gray-600">{serviceText?.name ?? appointment.service?.name}</p>
+                        {instructions && <p className="text-sm text-gray-600">{instructions}</p>}
                       </div>
                     </div>
 

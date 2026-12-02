@@ -198,6 +198,18 @@
   },
   "admin": {
     "officeHours": "Orè biwo yo",
+    "visitorText": {
+      "title": "Tradiksyon pou vizitè yo",
+      "hint": "Biwo a bay tèks sa a. Kite yon chan vid pou montre non sèvis la oswa deskripsyon ki deja anrejistre a nan lang sa a.",
+      "language": "Lang vizitè a",
+      "name": "Non sèvis la tradui",
+      "description": "Deskripsyon oswa enstriksyon tradui",
+      "save": "Anrejistre tradiksyon an",
+      "saved": "Tèks pou {{language}} anrejistre.",
+      "failed": "Tradiksyon an pa t anrejistre. Rechaje tèks aktyèl la epi eseye ankò.",
+      "reload": "Rechaje",
+      "loadError": "Tradiksyon pou vizitè yo pa t ka chaje."
+    },
     "calendar": {
       "openDay": "Ouvè",
       "open": "Lè ouvèti",

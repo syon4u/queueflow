@@ -3,6 +3,7 @@ import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnection
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -66,6 +67,9 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
 
   const connection = useQueueRefresh(!!locationId, locationId, refetch);
 
+  const textFor = useVisitorServiceText([appointment?.service_id]);
+  const serviceText = textFor(appointment?.service_id, locationId);
+  const instructions = serviceText?.description ?? appointment?.service_description;
   const appointmentDetails = appointment
     ? {
         locations: { name: appointment.location_name, address: appointment.location_address },
@@ -169,8 +173,9 @@ export const KioskTicketGeneration: React.FC<KioskTicketGenerationProps> = ({
                   <h4 className="text-xl font-bold text-gray-800">{t('public.kiosk.ticket.service')}</h4>
                 </div>
                 <p className="text-xl font-bold text-gray-900 mb-2">
-                  {appointmentDetails?.services?.name}
+                  {serviceText?.name ?? appointmentDetails?.services?.name}
                 </p>
+                {instructions && <p className="text-sm text-gray-700">{instructions}</p>}
                 <p className="text-lg text-gray-700">
                   {t('public.kiosk.ticket.estimatedMinutes', { minutes: appointmentDetails?.services?.duration ?? '' })}
                 </p>

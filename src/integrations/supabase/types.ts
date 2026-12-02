@@ -1594,6 +1594,12 @@ export type Database = {
           },
         ]
       }
+      service_translations: {
+        Row: { service_id: string; location_id: string; language: string; name: string | null; description: string | null; revision: string }
+        Insert: { service_id: string; location_id: string; language: string; name?: string | null; description?: string | null }
+        Update: { name?: string | null; description?: string | null }
+        Relationships: []
+      }
       services: {
         Row: {
           created_at: string

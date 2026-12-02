@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Users, MapPin, Wifi, WifiOff, Settings } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { getSignageBoard } from '@/lib/publicQueue';
@@ -29,6 +30,7 @@ interface QueueDisplayData {
     waiting: Array<{
       ticket_number: string;
       customer_name: string;
+      service_id?: string | null;
       service_name: string;
       position: number;
       current_wait_time_minutes: number;
@@ -37,6 +39,7 @@ interface QueueDisplayData {
     currently_serving: Array<{
       ticket_number: string;
       customer_name: string;
+      service_id?: string | null;
       service_name: string;
     }>;
   };
@@ -116,6 +119,8 @@ export const DigitalSignageDisplay: React.FC = () => {
     }
   };
 
+  const entries = queueData?.queue;
+  const textFor = useVisitorServiceText([...(entries?.waiting ?? []), ...(entries?.currently_serving ?? [])].map(entry => entry.service_id));
   if (isLoading) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-blue-900 to-purple-900 flex items-center justify-center">
@@ -194,7 +199,7 @@ export const DigitalSignageDisplay: React.FC = () => {
                   <div key={index} className="flex justify-between items-center bg-white/10 rounded-lg p-4">
                     <div>
                       <span className="text-2xl font-bold text-green-400">#{customer.ticket_number}</span>
-                      <span className="text-xl ml-4">{customer.service_name}</span>
+                      <span className="text-xl ml-4">{textFor(customer.service_id, selectedLocationId)?.name ?? customer.service_name}</span>
                     </div>
                   </div>
                 ))}
@@ -318,7 +323,7 @@ export const DigitalSignageDisplay: React.FC = () => {
                     <div key={index} className="flex justify-between items-center bg-white/10 rounded-lg p-4">
                       <div>
                         <span className="text-2xl font-bold text-green-400">#{customer.ticket_number}</span>
-                        <div className="text-lg">{customer.service_name}</div>
+                        <div className="text-lg">{textFor(customer.service_id, selectedLocationId)?.name ?? customer.service_name}</div>
                       </div>
                     </div>
                   ))}
@@ -345,7 +350,7 @@ export const DigitalSignageDisplay: React.FC = () => {
                         }`}>
                           #{customer.ticket_number}
                         </span>
-                        <span className="text-sm opacity-80">{customer.service_name}</span>
+                        <span className="text-sm opacity-80">{textFor(customer.service_id, selectedLocationId)?.name ?? customer.service_name}</span>
                       </div>
                       <div className="text-right">
                         <div className="text-sm">{label('position', {position:customer.position})}</div>

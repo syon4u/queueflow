@@ -14,6 +14,7 @@ import { checkQueueLoad } from './load.mjs';
 import { checkKioskArrival } from './arrival-browser.mjs';
 import { checkStaffOffices } from './staff-offices.mjs';
 import { checkStaffTable } from './staff-table.mjs';
+import { checkServiceTranslations } from './service-translations.mjs';
 import { checkOfficeCalendar } from './office-calendar-browser.mjs';
 import { checkEmployees } from './employees.mjs';
 import { checkCatalog } from './catalog.mjs';
@@ -101,6 +102,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await tab.goto(origin + route);
       return tab;
     }
+    if (process.argv.includes('--service-translations')) { await checkServiceTranslations({page,origin,pool,ids}); return; }
     if (process.argv.includes('--report-duration')) { await checkReportDuration({page,pool,ids}); return; }
     if (process.argv.includes('--calendars')) { await checkOfficeCalendar({page,origin,pool,ids}); return; }
     if (native) { await checkNativeJourney({page, origin, pool, ids, inbox:services.inboxUrl}); return; }

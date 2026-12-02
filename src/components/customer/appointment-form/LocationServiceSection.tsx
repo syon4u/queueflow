@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -46,6 +47,8 @@ const LocationServiceSection = ({ invalidId,
   // A service name can have a global default and different durations/limits at
   // individual offices. Submit the ID governing the selected office.
   const selected = services.find(service => service.id === formData.serviceId);
+  const textFor = useVisitorServiceText(services.map(service => service.id));
+  const instructions = selected && (textFor(selected.id, selected.location_id)?.description ?? selected.description);
   const byName = new Map<string, Service>();
   for (const service of services) {
     if (!byName.has(service.name) || !service.location_id) byName.set(service.name, service);
@@ -98,11 +101,12 @@ const LocationServiceSection = ({ invalidId,
             <SelectContent>
               {choices.map((choice) => {
                 const service = serviceAt(choice.name, formData.locationId) ?? choice;
+                const label = textFor(service.id, service.location_id)?.name ?? service.name;
                 return (
-                  <SelectItem key={choice.name} value={choice.name} textValue={choice.name}>
+                  <SelectItem key={choice.name} value={choice.name} textValue={label}>
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
-                        <span>{service.name}</span>
+                        <span>{label}</span>
                         {!service.location_id && (
                           <Globe className="h-3 w-3 text-blue-500" />
                         )}
@@ -119,6 +123,7 @@ const LocationServiceSection = ({ invalidId,
               })}
             </SelectContent>
           </Select>
+          {instructions && <p className="text-sm text-muted-foreground">{instructions}</p>}
         </div>
         
         <div className="space-y-2">

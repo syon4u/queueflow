@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -63,6 +64,10 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
     enabled: !!selectedLocation
   });
 
+  const textFor = useVisitorServiceText(services.map(service => service.id));
+  const selected = services.find(service => service.id === selectedService);
+  const instructions = selected && (textFor(selected.id, selectedLocation)?.description ?? selected.description);
+
   // Live queue depth at the selected location
   const { data: queueStats } = useQuery({
     queryKey: ['queue-snapshot', selectedLocation],
@@ -118,8 +123,8 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
           last_name: appointment.last_name,
           phone: appointment.phone,
         },
-        services: { name: appointment.service_name },
-        locations: { name: appointment.location_name },
+        services: { id: appointment.service_id, name: appointment.service_name, description: appointment.service_description },
+        locations: { id: appointment.location_id, name: appointment.location_name },
         qrCode: qrData,
         ticketId: appointment.confirmation_code,
         position: appointment.position ?? 0,
@@ -183,11 +188,12 @@ export const VirtualQueueJoin: React.FC<VirtualQueueJoinProps> = ({ onJoinSucces
               <SelectContent>
                 {services.map((service) => (
                   <SelectItem key={service.id} value={service.id}>
-                    {service.name}
+                    {textFor(service.id, selectedLocation)?.name ?? service.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {instructions && <p className="text-sm text-muted-foreground">{instructions}</p>}
           </div>
         )}
 

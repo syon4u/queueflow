@@ -182,6 +182,16 @@ Preview lists the ticket suffix and time of each future scheduled reservation ou
 4. Calendar authorization covers this feature. Other historical Admin capabilities operate at project scope. Use company-isolated projects or complete and verify company isolation for those other capabilities before offering a shared database to mutually untrusted companies. Manager reporting, Power User actions and supervisor exceptions need their own approved scope.
 5. For a UI rollback, retain the calendar tables and revisions. Saved rules continue to apply at the database. Where an operational correction is necessary, preview and confirm a corrected calendar through the verified editor. Retain the audit trail.
 
+## Office service translations
+
+A company administrator opens **Locations & Services → Services**, edits an existing office service and selects a visitor language. The translated service name and description (including visitor instructions) save independently of the base service. An empty field uses the saved service field. Clearing both removes that language entry. Shared services and offices without an approved company mapping continue to use their saved content.
+
+Before rollout, compare the managed staging catalog with the reviewed migration `20261202203259_office_service_translations.sql`. Check the existing service SELECT and UPDATE grants and row policies, the company–office and administrator mappings, and the owner, grants and current projection of `public_signage_board(uuid)`. Stop on differences that affect visibility or edit rights. The translation editor requires a current Admin, enrollment for that office’s company and permission to update the underlying service. Each organization reviews its own public wording. Enter only visitor-facing content.
+
+Apply the reviewed migration in approved staging before its UI. Run `npm --prefix tests/integration run test:browser -- --service-translations` on a **disposable** PostgreSQL 15 fixture with the browser-suite prerequisites. Append `--firefox` for the second engine. The fixture seeds an office service and the administrator supplies English, Spanish and Haitian Creole text through the service editor. The journey covers booking, confirmation lookup, virtual queue selection, kiosk, remote and mobile status, and lobby signage. It checks the saved Portuguese fallback, a missing individual field, stale edits and denied writes. The public board displays only the translated service label. Visitor instructions belong on personal screens.
+
+Repeat the two-ticket journey with the actual staging roles and customer-reviewed copy. Confirm ticket numbers, office names, rank and service duration in each language. A UI rollback can retain the additive translation rows and board field. Customer wording review, hosted schema compatibility and hosted behavior require separate sign-off.
+
 ## Remaining release gates
 
 - Measure the two-second target with real Supabase Realtime and independent browser sessions at two locations. Verify recovery after socket loss, WAL publication membership and revision RLS. Public events should carry exactly `location_id` and `revision`.

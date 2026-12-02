@@ -4,6 +4,7 @@ import KioskPage from '@/pages/KioskPage';
 import { createPublicAppointment } from '@/lib/publicQueue';
 
 vi.mock('@/lib/publicQueue', () => ({ createPublicAppointment: vi.fn() }));
+vi.mock('@/hooks/useVisitorServiceText', () => ({ useVisitorServiceText: () => () => undefined }));
 vi.mock('@/hooks/useAppData', () => ({
   useAppData: () => ({
     isLoading: false,

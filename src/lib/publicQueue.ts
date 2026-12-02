@@ -165,8 +165,8 @@ export interface SignageBoard {
   queue_status: 'active' | 'empty' | 'closed';
   capacity: { current: number; maximum: number; utilization_percentage: number };
   queue: {
-    waiting: Array<{ ticket_number: string; customer_name: string; service_name: string; position: number; estimated_wait_minutes: number; current_wait_time_minutes: number }>;
-    currently_serving: Array<{ ticket_number: string; customer_name: string; service_name: string }>;
+    waiting: Array<{ ticket_number: string; customer_name: string; service_id?: string | null; service_name: string; position: number; estimated_wait_minutes: number; current_wait_time_minutes: number }>;
+    currently_serving: Array<{ ticket_number: string; customer_name: string; service_id?: string | null; service_name: string }>;
   };
   last_updated: string;
 }

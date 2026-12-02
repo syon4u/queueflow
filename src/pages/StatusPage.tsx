@@ -1,5 +1,6 @@
 import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import React, { useEffect, useRef, useState } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +34,10 @@ const StatusPage: React.FC = () => {
     error,
     refetch
   } = useQueueStatus(lookupMethod === 'confirmation' ? confirmationNumber : undefined, lookupMethod === 'details' ? lastName : undefined, lookupMethod === 'details' ? phone : undefined);
+
+  const textFor = useVisitorServiceText([statusData?.service_id]);
+  const serviceText = textFor(statusData?.service_id, statusData?.location_id);
+  const instructions = serviceText?.description ?? statusData?.service_description;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,7 +281,8 @@ const StatusPage: React.FC = () => {
                     <Calendar className="h-4 w-4 mt-0.5 mr-3 text-gray-500" />
                     <div>
                       <p className="font-medium text-gray-900 text-left">{t('public.status.service')}</p>
-                      <p className="text-sm text-gray-600">{statusData.service_name}</p>
+                      <p className="text-sm text-gray-600">{serviceText?.name ?? statusData.service_name}</p>
+                      {instructions && <p className="text-sm text-gray-600">{instructions}</p>}
                     </div>
                   </div>
 

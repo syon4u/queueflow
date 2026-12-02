@@ -1,5 +1,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,7 @@ interface AppointmentInfo {
   id: string;
   code: string;
   customer_name: string;
+  service_id: string | null;
   service_name: string;
   location_name: string;
   location_id: string;
@@ -33,6 +35,7 @@ const StepCheckInCard = () => {
   const [phone, setPhone] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [appointmentInfo, setAppointmentInfo] = useState<AppointmentInfo | null>(null);
+  const textFor = useVisitorServiceText([appointmentInfo?.service_id]);
   const [queueInfo, setQueueInfo] = useState<QueueInfo | null>(null);
   const codeInputRef = useRef<HTMLInputElement>(null);
   const lastNameInputRef = useRef<HTMLInputElement>(null);
@@ -102,6 +105,7 @@ const StepCheckInCard = () => {
         id: appointment.appointment_id,
         code: appointment.confirmation_code,
         customer_name: customerName(appointment),
+        service_id: appointment.service_id,
         service_name: appointment.service_name || t('public.checkIn.fallbackService'),
         location_name: appointment.location_name || t('public.checkIn.fallbackLocation'),
         location_id: appointment.location_id || '',
@@ -294,7 +298,7 @@ const StepCheckInCard = () => {
                   <MapPin className="h-4 w-4 mt-0.5 mr-3 text-gray-500" />
                   <div>
                     <p className="font-medium text-gray-900">{t('public.checkIn.service')}</p>
-                    <p className="text-sm text-gray-600">{appointmentInfo.service_name}</p>
+                    <p className="text-sm text-gray-600">{textFor(appointmentInfo.service_id, appointmentInfo.location_id)?.name ?? appointmentInfo.service_name}</p>
                   </div>
                 </div>
 

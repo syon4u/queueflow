@@ -61,6 +61,8 @@ jobs:
         env:
           POSTGREST_BIN: ${{ runner.temp }}/postgrest
         run: |
+          QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --service-translations
+          QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --service-translations --firefox
           QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --report-duration
           QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --report-duration --firefox
           QUEUEFLOW_TEST_PG_MAJOR=15 npm --prefix tests/integration run test:browser -- --calendars

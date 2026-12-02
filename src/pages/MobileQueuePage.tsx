@@ -2,6 +2,7 @@ import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnection
 import { useQueueRefresh } from '@/hooks/useQueueRefresh';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { MobileQueueTracker } from '@/components/mobile/MobileQueueTracker';
@@ -38,6 +39,8 @@ const MobileQueuePage = () => {
     refetchInterval: 60000,
   });
   const connection = useQueueRefresh(!!appointment?.location_id, appointment?.location_id ?? undefined, refetch);
+  const textFor = useVisitorServiceText([appointment?.service_id]);
+  const serviceName = textFor(appointment?.service_id, appointment?.location_id)?.name ?? appointment?.service_name;
   const progressData = {
     currentPosition: appointment?.position ?? 0,
     totalInQueue: appointment?.total_in_queue ?? 0,
@@ -64,10 +67,10 @@ const MobileQueuePage = () => {
     if (last.status !== appointment.status || last.position !== appointment.position) {
       toast({
         title: t('public.statusLabels.' + appointment.status),
-        description: appointment.position ? t('public.signage.position', {position:appointment.position}) : appointment.service_name,
+        description: appointment.position ? t('public.signage.position', {position:appointment.position}) : serviceName,
       });
     }
-  }, [alerts, appointment, toast, t]);
+  }, [alerts, appointment, serviceName, toast, t]);
 
   const changeAlerts = (enabled: boolean) => {
     setAlerts(enabled);

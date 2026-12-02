@@ -198,6 +198,18 @@
   },
   "admin": {
     "officeHours": "Horario de oficina",
+    "visitorText": {
+      "title": "Traducciones para visitantes",
+      "hint": "La oficina proporciona este texto. Deje un campo vacío para mostrar el nombre o la descripción guardados en ese idioma.",
+      "language": "Idioma del visitante",
+      "name": "Nombre del servicio traducido",
+      "description": "Descripción o instrucciones traducidas",
+      "save": "Guardar traducción",
+      "saved": "Texto guardado para {{language}}.",
+      "failed": "No se pudo guardar la traducción. Vuelva a cargar el texto e inténtelo de nuevo.",
+      "reload": "Volver a cargar",
+      "loadError": "No se pudieron cargar las traducciones."
+    },
     "calendar": {
       "openDay": "Abierto",
       "open": "Apertura",

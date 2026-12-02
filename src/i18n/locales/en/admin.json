@@ -16,6 +16,18 @@
   "services": "Services",
   "staff": "Staff",
   "officeHours": "Office hours",
+  "visitorText": {
+    "title": "Visitor translations",
+    "hint": "The office supplies this text. Leave a field blank to show the saved service name or description in that language.",
+    "language": "Visitor language",
+    "name": "Translated service name",
+    "description": "Translated description or instructions",
+    "save": "Save translation",
+    "saved": "Saved visitor text for {{language}}.",
+    "failed": "The translation could not be saved. Reload the current text and try again.",
+    "reload": "Reload",
+    "loadError": "Visitor translations could not be loaded."
+  },
   "calendar": {
     "openDay": "Open",
     "open": "Opens at",

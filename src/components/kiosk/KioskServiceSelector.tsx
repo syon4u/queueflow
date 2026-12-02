@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Clock, FileText, ChevronRight, Zap } from 'lucide-react';
@@ -9,6 +10,7 @@ interface Service {
   name: string;
   description: string | null;
   duration: number;
+  location_id?: string | null;
 }
 
 interface KioskServiceSelectorProps {
@@ -23,6 +25,7 @@ export const KioskServiceSelector: React.FC<KioskServiceSelectorProps> = ({
   onBack,
 }) => {
   const { t } = useTranslation();
+  const textFor = useVisitorServiceText(services.map(service => service.id));
   const formatDuration = (minutes: number) => {
     if (minutes < 60) {
       return t('public.kiosk.service.durationMinutes', { minutes });
@@ -82,6 +85,8 @@ export const KioskServiceSelector: React.FC<KioskServiceSelectorProps> = ({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
           {services.map((service, index) => {
+            const text = textFor(service.id, service.location_id);
+            const description = text?.description ?? service.description;
             const ServiceIcon = serviceIcons[index % serviceIcons.length];
             return (
               <div
@@ -112,12 +117,12 @@ export const KioskServiceSelector: React.FC<KioskServiceSelectorProps> = ({
                   </div>
                   
                   <h4 className="text-2xl font-bold mb-4 leading-tight flex-shrink-0">
-                    {service.name}
+                    {text?.name ?? service.name}
                   </h4>
                   
-                  {service.description && (
+                  {description && (
                     <p className="text-lg text-white/90 leading-relaxed mb-6 flex-grow">
-                      {service.description}
+                      {description}
                     </p>
                   )}
                   

@@ -12,6 +12,8 @@ interface LookupParams {
 
 interface AppointmentDetails {
   id: string;
+  location_id: string | null;
+  service_id: string | null;
   confirmation_number: string;
   status: string;
   scheduled_time: string;
@@ -35,6 +37,8 @@ interface AppointmentDetails {
 
 const toDetails = (a: PublicAppointment): AppointmentDetails => ({
   id: a.appointment_id,
+  location_id: a.location_id,
+  service_id: a.service_id,
   confirmation_number: a.confirmation_code,
   status: a.status,
   scheduled_time: a.scheduled_time,

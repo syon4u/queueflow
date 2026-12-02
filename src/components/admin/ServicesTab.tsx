@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { ServiceTranslations } from './ServiceTranslations';
 import { useToast } from '@/hooks/use-toast';
 import { 
   Dialog, 
@@ -242,7 +243,7 @@ export const ServicesTab: React.FC = () => {
 
       {/* Service Form Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{isEditing ? 'Edit Service' : 'Add New Service'}</DialogTitle>
           </DialogHeader>
@@ -312,6 +313,9 @@ export const ServicesTab: React.FC = () => {
               </Button>
             </DialogFooter>
           </form>
+          {isEditing && formData.id && formData.location_id &&
+            services?.some(service => service.id === formData.id && service.location_id === formData.location_id) &&
+            <ServiceTranslations key={formData.id} serviceId={formData.id} officeId={formData.location_id} />}
         </DialogContent>
       </Dialog>
     </div>

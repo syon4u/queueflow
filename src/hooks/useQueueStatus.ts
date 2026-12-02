@@ -14,6 +14,8 @@ interface QueueStatusData {
   estimated_wait_time_minutes: number;
   current_wait_time_minutes: number;
   customer_name: string;
+  service_id: string | null;
+  service_description: string | null;
   service_name: string;
   location_name: string;
   scheduled_at: string;
@@ -65,6 +67,8 @@ export const useQueueStatus = (
         estimated_wait_time_minutes: appointment.estimated_wait_minutes,
         current_wait_time_minutes: Math.max(0, currentWaitTime),
         customer_name: customerName(appointment),
+        service_id: appointment.service_id,
+        service_description: appointment.service_description,
         service_name: appointment.service_name || t('public.status.errors.unknownService'),
         location_name: appointment.location_name || t('public.status.errors.mainOffice'),
         scheduled_at: appointment.scheduled_time,

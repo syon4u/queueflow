@@ -1,5 +1,6 @@
 
 import React from 'react';
+import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -20,9 +21,12 @@ export interface TicketData {
     phone: string;
   };
   services: {
+    id: string | null;
+    description: string | null;
     name: string;
   };
   locations: {
+    id: string | null;
     name: string;
   };
   status: string;
@@ -38,6 +42,9 @@ export const VirtualQueueTicket: React.FC<VirtualQueueTicketProps> = ({
   onCheckIn 
 }) => {
   const { t } = useTranslation();
+  const textFor = useVisitorServiceText([ticketData.services.id]);
+  const serviceText = textFor(ticketData.services.id, ticketData.locations.id);
+  const instructions = serviceText?.description ?? ticketData.services.description;
   const [qrCodeUrl, setQrCodeUrl] = React.useState<string>('');
 
   React.useEffect(() => {
@@ -124,8 +131,9 @@ export const VirtualQueueTicket: React.FC<VirtualQueueTicketProps> = ({
             <span className="font-medium">{ticketData.locations.name}</span>
           </div>
           <div className="text-gray-600">
-            {t('public.virtualQueue.ticket.service', { name: ticketData.services.name })}
+            {t('public.virtualQueue.ticket.service', { name: serviceText?.name ?? ticketData.services.name })}
           </div>
+          {instructions && <p className="text-sm text-gray-600">{instructions}</p>}
           <div className="flex items-center gap-2 text-gray-600">
             <Phone className="h-4 w-4" />
             <span>{ticketData.customers.phone}</span>
