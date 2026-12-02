@@ -16,8 +16,11 @@ export async function checkPersonalTicketAndShift({mixed, staff, staffId, origin
   await mixed.getByRole('button',{name:'Check Queue Status',exact:true}).click();
   await mixed.waitForURL(origin+'/status');
   const paths = new Map();
+  const translationReads = [];
   const track = req => {
-    const path = new URL(req.url()).pathname;
+    const url = new URL(req.url());
+    const path = url.pathname;
+    if (path === '/rest/v1/service_translations') translationReads.push({ method: req.method(), query: url.searchParams });
     if (path.startsWith('/rest/v1/')) paths.set(path.slice('/rest/v1/'.length),new URL(mixed.url()).pathname);
   };
   mixed.on('request',track);
@@ -96,10 +99,21 @@ export async function checkPersonalTicketAndShift({mixed, staff, staffId, origin
   await mixed.getByRole('button',{name:'Cancel Appointment'}).click();
   await mixed.getByText('Cancelled',{exact:true}).first().waitFor();
   mixed.off('request',track);
-  const allowed = new Set(['locations','services','customer_location_services','rpc/current_account_roles',
+  const allowed = new Set(['locations','services','service_translations','customer_location_services','rpc/current_account_roles',
     'rpc/public_find_appointment','rpc/public_list_appointments','rpc/public_check_in','rpc/public_create_appointment_once',
     'rpc/scheduled_arrival_receipt','rpc/public_cancel_appointment','rpc/queue_revision_token']);
   assert.deepEqual([...paths].filter(([path])=>!allowed.has(path)),[]);
+  const visibleServices = new Set((await pool.query('SELECT id FROM services')).rows.map(row => row.id));
+  assert.ok(translationReads.length > 0, 'Personal ticket pages must resolve the public service copy');
+  for (const {method,query} of translationReads) {
+    assert.equal(method, 'GET');
+    assert.deepEqual([...query.keys()].sort(), ['language','select','service_id']);
+    assert.equal(query.get('select'), 'service_id,location_id,name,description');
+    assert.equal(query.get('language'), 'eq.en');
+    const filter = /^in\.\(([a-f0-9,-]+)\)$/.exec(query.get('service_id'));
+    assert.ok(filter, 'Catalog copy must be filtered by service ID');
+    for (const id of filter[1].split(',')) assert.ok(visibleServices.has(id), 'Expected a synthetic catalog service ID');
+  }
   assert.equal((await pool.query('SELECT status FROM appointments WHERE id=$1',[other.appointment_id])).rows[0].status,'scheduled');
   assert.equal((await pool.query('SELECT status FROM appointments WHERE id=$1',[own.appointment_id])).rows[0].status,'cancelled');
   console.log('PASS customer+staff used receipt-only booking, check-in, rank and cancellation; unrelated reservation intact, zero employee reads on customer pages');
