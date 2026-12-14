@@ -11,7 +11,8 @@ const App = React.lazy(() => import('./App'));
 export default function AppRouter() {
   const { t } = useTranslation();
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+    // Keep the trailing slash for document links to a static subdirectory.
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ErrorBoundary>
         <React.Suspense fallback={<div role="status" className="p-8 text-center">{t('common.loading')}</div>}>
           <Routes>

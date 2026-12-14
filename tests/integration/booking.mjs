@@ -2,15 +2,23 @@ import assert from 'node:assert/strict';
 import { focusError, scan } from './accessibility.mjs';
 
 export async function checkBookingReview({page, origin, pool, ids}) {
-  const tab = await page('/', undefined, 'America/New_York', {width: 360, height: 780});
+  // Keep both synthetic services inactive through every startup read. An
+  // interceptor used only once can disappear before a second catalog fetch.
+  const setActive = async active => {
+    const result = await pool.query(
+      'UPDATE public.services SET is_active=$1 WHERE location_id=$2 AND id IN ($3,$4)',
+      [active, ids.site, ids.long, ids.short],
+    );
+    assert.equal(result.rowCount, 2);
+  };
+  await setActive(false);
+  const tab = await page('/customer', undefined, 'America/New_York', {width: 360, height: 780});
   const noOverflow = async () => assert.ok(await tab.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
     [...document.querySelectorAll('form, [role="dialog"]')].every(el => el.scrollWidth <= el.clientWidth + 1)
   ), 'Booking UI must fit the viewport');
-  const services = origin + '/rest/v1/services?*';
-  await tab.route(services, route => route.fulfill({json: []}), {times: 1});
-  await tab.goto(origin + '/customer');
   await tab.getByRole('alert').filter({hasText: /No services/}).waitFor();
+  await setActive(true);
   const marker = await tab.evaluateHandle(() => document);
   await tab.getByRole('button', {name: 'Retry', exact:true}).press('Enter');
   const form = tab.locator('form').filter({has: tab.locator('#firstName')});
