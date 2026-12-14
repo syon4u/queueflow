@@ -375,6 +375,7 @@
       "poll": "Atualiza a cada {{seconds}} segundos"
     },
     "layout": {
+      "darkMode": "Modo escuro",
       "menu": "Menu",
       "staffDashboard": "Painel da Equipe",
       "staffDashboardDescription": "Gerenciar agendamentos e fila",
@@ -441,7 +442,7 @@
       "headline": "Filas mais curtas. Recepções mais calmas.",
       "subline": "Com o QueueFlow, os clientes agendam online ou retiram uma senha no quiosque, fazem check-in com um código e acompanham sua posição na fila pelo celular ou pela tela da recepção, enquanto sua equipe chama o próximo a partir de um único painel.",
       "seePricing": "Ver preços",
-      "tryDemo": "Testar a demo ao vivo",
+      "tryDemo": "Testar a demo interativa",
       "customerPrompt": "Veio para um atendimento?",
       "customerBook": "Agendar",
       "customerCheckIn": "Fazer check-in",
@@ -538,7 +539,7 @@
       "checkStatus": "Ver Status",
       "checkInNow": "Fazer Check-in Agora",
       "talkToUs": "Fale conosco",
-      "tryDemo": "Testar a demo ao vivo",
+      "tryDemo": "Testar a demo interativa",
       "headline": "Pronto para um saguão mais tranquilo?",
       "yourTurn": "Sua vez."
     },

@@ -375,6 +375,7 @@
       "poll": "Se actualiza cada {{seconds}} segundos"
     },
     "layout": {
+      "darkMode": "Modo oscuro",
       "menu": "Menú",
       "staffDashboard": "Panel del Personal",
       "staffDashboardDescription": "Gestionar citas y la fila",
@@ -441,7 +442,7 @@
       "headline": "Filas más cortas. Salas más tranquilas.",
       "subline": "QueueFlow permite a tus clientes reservar en línea o tomar un turno en el quiosco, registrarse con un código y seguir su lugar en la fila desde el teléfono o la pantalla del vestíbulo, mientras tu personal llama al siguiente desde un solo panel.",
       "seePricing": "Ver precios",
-      "tryDemo": "Probar la demo en vivo",
+      "tryDemo": "Probar la demo interactiva",
       "customerPrompt": "¿Vienes a una cita?",
       "customerBook": "Reservar",
       "customerCheckIn": "Registrarte",
@@ -538,7 +539,7 @@
       "checkStatus": "Ver Estado",
       "checkInNow": "Registrarme Ahora",
       "talkToUs": "Habla con nosotros",
-      "tryDemo": "Probar la demo en vivo",
+      "tryDemo": "Probar la demo interactiva",
       "headline": "¿Listo para un vestíbulo más tranquilo?",
       "yourTurn": "Tu turno."
     },

@@ -1,0 +1,91 @@
+/* Scoped to the visitor route and its portalled receipt. */
+.booking-page {
+  background: #f8f7f2;
+  color: #0b1928;
+  font-family: Inter, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.dark .booking-page { background: #0b1220; color: #f1f5f9; }
+.booking-page main :is(h1, h2), .booking-receipt h2 {
+  font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.18;
+  color: inherit;
+}
+.booking-page main h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.booking-page main h2, .booking-receipt h2 { font-size: 1.35rem; }
+.booking-card {
+  border-radius: 1.25rem;
+  border: 1px solid #dddeda;
+  background: #fff;
+  padding: clamp(1rem, 3vw, 2rem);
+  box-shadow: 0 12px 32px -22px rgb(15 23 42 / 30%);
+}
+.dark .booking-card { border-color: #334155; background: #111c2c; }
+.booking-form fieldset { counter-reset: section; }
+.booking-form fieldset > div + div {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid hsl(var(--border));
+}
+.booking-form fieldset h2 {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+.booking-form fieldset h2::before {
+  content: counter(section, decimal-leading-zero);
+  content: counter(section, decimal-leading-zero) / '';
+  counter-increment: section;
+  border-radius: .5rem;
+  background: #e1f4f1;
+  color: #115e59;
+  font: 600 .8125rem/1 Inter, system-ui, sans-serif;
+  padding: .55rem .5rem;
+}
+.booking-form label { font-weight: 600; line-height: 1.4; }
+.booking-form :is(input, textarea, [role="combobox"]) {
+  min-width: 0;
+  min-height: 2.875rem;
+  border: 1px solid #8493a5;
+  border-radius: .65rem;
+  font-size: 1rem;
+  scroll-margin: 5rem;
+}
+.booking-form :is(input, textarea)::placeholder, .booking-form [data-placeholder] { color: #526479; }
+.dark .booking-form :is(input, textarea)::placeholder, .dark .booking-form [data-placeholder] { color: #b9c5d5; }
+.dark .booking-form :is(input, textarea) { color-scheme: dark; }
+.booking-form [role="combobox"] { height: auto; text-align: left; }
+.booking-form [role="combobox"] > span { display: block; white-space: normal; }
+.booking-form [aria-invalid="true"] { border: 2px solid #b91c1c; }
+.booking-form :is(input, textarea, button):focus-visible, .booking-form [role="combobox"]:focus {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.dark .booking-form :is(input, textarea, button):focus-visible, .dark .booking-form [role="combobox"]:focus {
+  outline-color: #5eead4;
+}
+.booking-review { padding: 0; }
+.booking-review-content {
+  background: #0b1928;
+  color: #fff;
+  border-radius: 1.2rem 1.2rem 0 0;
+  padding: 1.5rem;
+}
+.booking-summary dt {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .875rem;
+  color: #b8d2e4;
+}
+.booking-summary svg { width: 1rem; height: 1rem; }
+.booking-summary dd { padding-left: 1.5rem; font-weight: 600; overflow-wrap: anywhere; }
+.booking-summary small { display: block; font-size: .875rem; font-weight: 400; color: #cbd5e1; }
+.booking-receipt .booking-summary :is(dt, small) { color: #475569; }
+.booking-receipt .booking-summary > div + div { margin-top: .6rem; }
+@media (min-width: 1024px) and (min-height: 650px) {
+  .booking-review { position: sticky; top: 1.25rem; }
+}

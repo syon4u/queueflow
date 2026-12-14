@@ -1,16 +1,10 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, LogIn, Search, Timer } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { LandingSection, SectionHeading } from '@/components/landing/LandingSection';
 
-/** Customer quick actions: the four things a visitor actually comes here to do. */
-const ACTIONS = [
-  { key: 'book', icon: CalendarDays, to: '/customer' },
-  { key: 'checkIn', icon: LogIn, to: '/check-in' },
-  { key: 'status', icon: Timer, to: '/status' },
-  { key: 'find', icon: Search, to: '/appointment-lookup' },
-] as const;
+import { visitorLinks as ACTIONS } from '@/components/layout/visitorLinks';
 
 const LOBBY_LINKS = [
   { key: 'kiosk', to: '/kiosk' },

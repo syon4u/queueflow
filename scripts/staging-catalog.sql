@@ -57,5 +57,9 @@ WITH relations AS (
   SELECT 'published table', format('%I.%I',schemaname,tablename), jsonb_build_array(attnames,rowfilter)
   FROM pg_publication_tables WHERE pubname='supabase_realtime'
 )
-SELECT kind, name, encode(sha256(convert_to(definition::text, 'UTF8')),'hex') AS digest
+-- Routine digest includes owner and ACL. A separate function-definition
+-- fingerprint lets the offline service gate identify the reviewed code
+-- independently of environment-specific ownership and default grants.
+SELECT kind, name, encode(sha256(convert_to(definition::text, 'UTF8')),'hex') AS digest,
+  CASE WHEN kind='routine' THEN encode(sha256(convert_to(definition->>0,'UTF8')),'hex') END AS source_digest
 FROM inventory ORDER BY kind COLLATE "C", name COLLATE "C";

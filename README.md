@@ -1,19 +1,34 @@
 # QueueFlow
 
-QueueFlow is a virtual queue and appointment-management platform for
-service-heavy organizations — government offices, health clinics, retail
-branches, and campuses. Customers book remotely or check in on-site with a
-QR code, staff run the floor from a live dashboard, and managers get
-real-time analytics and CSAT feedback, all in one app.
+QueueFlow helps service offices manage appointments and walk-ins. Visitors can
+book, check in and follow their ticket. Staff can call the next visitor,
+take a break, hand a visit to an authorized colleague and finish service.
 
-This repository is the consolidated, most complete build of QueueFlow,
-merged from several earlier prototypes into a single product codebase.
+## Explore a sample queue
+
+Use **Try the interactive demo** on the landing or pricing page, or open
+`/demo` on this build. Choose a service and join behind A-104. Call and
+complete that 37-minute visit. A-105 advances from position 2 to position 1,
+and its wait drops to zero. Call A-105 to see the desk number on the
+visitor ticket and lobby display. Reset or reload to start over.
+
+The sample runs entirely in memory. The demo link starts a separate document
+so session recovery does not run on that page. Switching interface languages
+preserves the current step. Once the app has cached its assets, the sample
+also works offline. The separate visitor links for booking, check-in, status
+and appointment lookup use the configured backend. Use disposable fixtures
+for those workflows.
+
+## Branch status
+
+The overhaul branch and the deployed Pages build have different database
+requirements. Check [release verification](docs/release-verification.md) and
+[service release compatibility](docs/service-release-preflight.md) before
+planning a deployment. The calendar and translation migrations overlap with
+already shipped objects. Existing rate limits, labels, role boundaries and
+office assignments must survive a reviewed upgrade.
 
 ## Key Features
-
-Everything below is implemented and working in this codebase (see
-[`docs/gap-analysis.md`](docs/gap-analysis.md) for the full, itemized status
-against the product requirements):
 
 - **Virtual queue & remote booking** — customers join a queue or book a time
   slot from the web, with live position and wait-time updates
@@ -37,45 +52,10 @@ against the product requirements):
   (`src/components/documents/`)
 - **Digital signage & kiosk modes** — lobby "Now Serving" display and a
   walk-in kiosk interface (`src/pages/DigitalSignagePage.tsx`, `src/pages/KioskPage.tsx`)
-- **Internationalization** — English and Spanish out of the box, via
-  i18next (`src/i18n/`)
-- **Progressive Web App** — installable, offline-capable client
-  (`vite-plugin-pwa`, `public/manifest.json`)
-
-## Status
-
-This build is approximately **65–70% of the way** to the full QueueFlow 2.0
-product vision described in [`docs/PRD-QueueFlow-2.0.md`](docs/PRD-QueueFlow-2.0.md).
-The core booking, check-in, staff, and analytics experience is real and
-functional against a live Supabase backend. The most significant gaps —
-two-way SMS commands, a formal public REST/webhook API, and enterprise SSO —
-are documented with priority and effort estimates in
-[`docs/gap-analysis.md`](docs/gap-analysis.md). See also
-[`PITCH.md`](PITCH.md) for the product/market summary.
-
-### Verified end-to-end (2026-09-06)
-
-Against the live Supabase project, with a real admin account:
-
-- Public: landing, pricing, appointment booking form (live locations/services),
-  check-in lookup, status page, staff/customer sign-in
-- Auth: self-service signup, role assignment, protected-route gating
-- Staff dashboard: queue controls, availability, Documents (private-bucket
-  upload/list/delete via signed URLs)
-- Admin portal: live dashboard metrics, activity feed, location status, and
-  every section reachable from the tab strip, including Analytics → Business
-  Insights (wait-time trend, weekday demand, service mix, next-wait estimate)
-
-### Known gaps to close before handoff
-
-- `src/test/*` — 6 of 13 unit tests render components without the
-  `QueryClientProvider`/`AuthProvider` they need and fail; they predate this
-  consolidation and need test-harness wrappers.
-- `.env` (public anon key only) is tracked in git history; rotate the anon
-  key and add `.env` to `.gitignore` before granting a third party repo access.
-- The live database contains demo history tagged `notes = 'Demo seed data'`
-  (60 completed visits + 3 no-shows). Remove with
-  `DELETE FROM public.appointments WHERE notes = 'Demo seed data';`.
+- **Internationalization** — English, Spanish, Haitian Creole and Portuguese
+  visitor journeys, with fallback to the original service labels
+- **Progressive Web App** — installable app shell and same-origin fonts.
+  Appointment mutations require connectivity.
 
 ## Technology Stack
 
@@ -100,14 +80,14 @@ Against the live Supabase project, with a real admin account:
 
 ```sh
 # Clone the repository
-git clone <repository-url>
+git clone --branch codex/queueflow-overhaul https://github.com/syon4u/queueflow.git
 cd queueflow
 
 # Install dependencies
-npm install
+npm ci
 
-# Configure environment: set your Supabase project URL and anon key in .env
-# (see src/integrations/supabase/client.ts for the variables it expects)
+# Use .env.example to configure an isolated loopback Supabase target.
+# The standalone /demo route also works without a running backend.
 
 # Start the development server
 npm run dev
@@ -150,19 +130,16 @@ docs/
 
 ## Deployment
 
-The app builds to static assets (`npm run build`) and is deployable to any
-static host or CDN in front of the Supabase backend (Vercel, Netlify,
-Cloudflare Pages, etc.).
+The separate `queueflow-demo` repository serves compiled GitHub Pages assets.
+Pushing source to the overhaul branch runs CI. Publishing the website requires
+a separate coordinated release. Vite builds `404.html` and `demo/index.html`
+for direct visits. For a subpath, `vite build --base=/<path>/` sets the
+router basename and asset paths together.
 
-A public demo build is hosted on GitHub Pages from the separate
-`queueflow-demo` repository (compiled output only, no source). To host under a
-sub-path, build with `vite build --base=/<path>/` and pass the same value as
-the `basename` of the `BrowserRouter` in `src/App.tsx`; include a `404.html`
-SPA fallback for direct links.
-
-Database migrations in `supabase/migrations/` are **not** applied
-automatically. Run `supabase db push` (or apply them in the Supabase SQL
-editor) when deploying to a fresh project.
+Run `npx vitest run` for the component tests. The disposable browser harness
+in [release verification](docs/release-verification.md) also accepts
+`--demo`, `--booking-review` and `--staff-filters`. Use each with and without
+`--firefox`. The tests use synthetic records and block outbound delivery.
 
 ## License
 

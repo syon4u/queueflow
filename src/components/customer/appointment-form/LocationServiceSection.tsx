@@ -1,10 +1,9 @@
-
-import React from 'react';
+import { BookingFieldError, type BookingIssue } from './BookingFieldError';
 import { useVisitorServiceText } from '@/hooks/useVisitorServiceText';
 import { useTranslation } from 'react-i18next';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MapPin, Loader2, Globe } from 'lucide-react';
+import { Loader2, Globe } from 'lucide-react';
 import { CustomerAppointmentData } from '@/hooks/customer/useSimpleAppointmentForm';
 
 interface Location {
@@ -22,7 +21,7 @@ interface Service {
 }
 
 interface LocationServiceSectionProps {
-  invalidId?: string;
+  issue?: BookingIssue;
   formData: CustomerAppointmentData;
   updateField: (field: keyof CustomerAppointmentData, value: string) => void;
   locations: Location[];
@@ -33,7 +32,7 @@ interface LocationServiceSectionProps {
   servicesError: string | null;
 }
 
-const LocationServiceSection = ({ invalidId,
+const LocationServiceSection = ({ issue,
   formData, 
   updateField, 
   locations, 
@@ -75,11 +74,10 @@ const LocationServiceSection = ({ invalidId,
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-medium flex items-center gap-2">
-        <MapPin className="h-5 w-5" />
+      <h2 className="text-lg font-medium flex items-center gap-2">
         {t('public.booking.serviceLocation.title')}
-      </h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      </h2>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="service">{t('public.booking.serviceLocation.service')}</Label>
           {servicesError && (
@@ -90,7 +88,7 @@ const LocationServiceSection = ({ invalidId,
             onValueChange={chooseService}
             disabled={servicesLoading}
           >
-            <SelectTrigger id="service" aria-invalid={invalidId === 'service'} aria-describedby={invalidId === 'service' ? 'booking-error' : undefined} aria-required="true">
+            <SelectTrigger id="service" aria-invalid={issue?.id === 'service'} aria-describedby={issue?.id === 'service' ? 'booking-error' : undefined} aria-required="true">
               <SelectValue placeholder={
                 servicesLoading
                   ? t('public.booking.serviceLocation.loadingServices')
@@ -98,7 +96,7 @@ const LocationServiceSection = ({ invalidId,
               } />
               {servicesLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-w-[calc(100vw-2rem)]">
               {choices.map((choice) => {
                 const service = serviceAt(choice.name, formData.locationId) ?? choice;
                 const label = textFor(service.id, service.location_id)?.name ?? service.name;
@@ -111,10 +109,10 @@ const LocationServiceSection = ({ invalidId,
                           <Globe className="h-3 w-3 text-blue-500" />
                         )}
                       </div>
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm text-slate-600 dark:text-slate-300">
                         {t('public.booking.serviceLocation.minutes', { count: service.duration })}
                         {!service.location_id && (
-                          <span className="ml-2 text-blue-600">{t('public.booking.serviceLocation.allLocations')}</span>
+                          <span className="ml-2 text-teal-800 dark:text-teal-300">{t('public.booking.serviceLocation.allLocations')}</span>
                         )}
                       </span>
                     </div>
@@ -123,7 +121,8 @@ const LocationServiceSection = ({ invalidId,
               })}
             </SelectContent>
           </Select>
-          {instructions && <p className="text-sm text-muted-foreground">{instructions}</p>}
+          <BookingFieldError id="service" issue={issue} />
+          {instructions && <p className="text-sm text-slate-600 dark:text-slate-300">{instructions}</p>}
         </div>
         
         <div className="space-y-2">
@@ -136,7 +135,7 @@ const LocationServiceSection = ({ invalidId,
             onValueChange={chooseLocation}
             disabled={locationsLoading || !formData.serviceId}
           >
-            <SelectTrigger id="location" aria-invalid={invalidId === 'location'} aria-describedby={invalidId === 'location' ? 'booking-error' : undefined} aria-required="true">
+            <SelectTrigger id="location" aria-invalid={issue?.id === 'location'} aria-describedby={issue?.id === 'location' ? 'booking-error' : undefined} aria-required="true">
               <SelectValue placeholder={
                 locationsLoading
                   ? t('public.booking.serviceLocation.loadingLocations')
@@ -148,7 +147,7 @@ const LocationServiceSection = ({ invalidId,
               } />
               {locationsLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="max-w-[calc(100vw-2rem)]">
               {filteredLocations?.map((location) => (
                 <SelectItem key={location.id} value={location.id}>
                   {location.name}
@@ -156,6 +155,7 @@ const LocationServiceSection = ({ invalidId,
               ))}
             </SelectContent>
           </Select>
+          <BookingFieldError id="location" issue={issue} />
         </div>
       </div>
     </div>

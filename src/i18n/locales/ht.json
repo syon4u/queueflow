@@ -375,6 +375,7 @@
       "poll": "Mizajou chak {{seconds}} segonn"
     },
     "layout": {
+      "darkMode": "Mòd fonse",
       "menu": "Meni",
       "staffDashboard": "Tablo Anplwaye",
       "staffDashboardDescription": "Jere randevou ak liy lan",
@@ -441,7 +442,7 @@
       "headline": "Liy pi kout. Sal datant pi kalm.",
       "subline": "Ak QueueFlow, kliyan yo ka pran randevou sou entènèt oswa pran yon tikè nan kyòs la, fè check-in ak yon kòd, epi swiv plas yo nan liy lan sou telefòn yo oswa sou ekran sal datant lan — pandan anplwaye ou yo ap rele pwochen moun nan sou yon sèl tablo.",
       "seePricing": "Gade pri yo",
-      "tryDemo": "Eseye demo an dirèk la",
+      "tryDemo": "Eseye demonstrasyon entèaktif la",
       "customerPrompt": "Ou vin pou yon randevou?",
       "customerBook": "Pran randevou",
       "customerCheckIn": "Fè check-in",
@@ -538,7 +539,7 @@
       "checkStatus": "Verifye Eta",
       "checkInNow": "Anrejistre Kounye a",
       "talkToUs": "Pale ak nou",
-      "tryDemo": "Eseye demo an dirèk la",
+      "tryDemo": "Eseye demonstrasyon entèaktif la",
       "headline": "Ou pare pou yon sal datant pi kalm?",
       "yourTurn": "Se tou pa w."
     },

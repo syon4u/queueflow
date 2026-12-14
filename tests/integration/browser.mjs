@@ -102,6 +102,24 @@ await withCluster(async ({ pool, ids, apiUri }) => {
       await tab.goto(origin + route);
       return tab;
     }
+    if (process.argv.includes('--demo')) {
+      const { checkDemo } = await import('./demo.mjs');
+      await checkDemo({page,origin,pool});
+      assert.deepEqual(issues, [], 'Demo accessibility checks');
+      return;
+    }
+    if (process.argv.includes('--booking-review')) {
+      const { checkBookingReview } = await import('./booking.mjs');
+      await checkBookingReview({page, origin, pool, ids});
+      assert.deepEqual(issues, [], 'Booking review accessibility checks');
+      return;
+    }
+    if (process.argv.includes('--staff-filters')) {
+      const { checkStaffFilters } = await import('./staff-filters.mjs');
+      await checkStaffFilters({page, pool, ids});
+      assert.deepEqual(issues, [], 'Staff queue filter accessibility checks');
+      return;
+    }
     if (process.argv.includes('--service-translations')) { await checkServiceTranslations({page,origin,pool,ids}); return; }
     if (process.argv.includes('--report-duration')) { await checkReportDuration({page,pool,ids}); return; }
     if (process.argv.includes('--calendars')) { await checkOfficeCalendar({page,origin,pool,ids}); return; }
@@ -179,7 +197,7 @@ await withCluster(async ({ pool, ids, apiUri }) => {
     }, { times: 1 });
     const submit = form.getByRole('button', { name: 'Submit Appointment Request' });
     await submit.click();
-    await booking.getByText('Booking failed', { exact: true }).first().waitFor();
+    await booking.getByText(/Try again with the same details/i).first().waitFor();
     await booking.reload();
     await fillBooking();
     await submit.click();

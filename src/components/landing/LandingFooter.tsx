@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import logoTile from '@/assets/logo-tile.svg';
-import { CONTACT_EMAIL, CONTACT_MAILTO } from '@/components/landing/CTASection';
+import { CONTACT_EMAIL, CONTACT_MAILTO } from '@/lib/contact';
 
 const CUSTOMER_LINKS = [
   { key: 'book', to: '/customer' },

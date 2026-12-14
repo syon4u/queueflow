@@ -1,3 +1,4 @@
+import { serviceReleaseDrift } from './service-release.mjs';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -97,6 +98,12 @@ export function compareCatalogs(project, baseline, candidate) {
   return differences;
 }
 
+export function compareServiceRelease(project, baseline, candidate) {
+  indexCatalog(baseline, project);
+  indexCatalog(candidate, project);
+  return serviceReleaseDrift(baseline, candidate);
+}
+
 async function main([action, project, ...files]) {
   stagingRef(project);
   if (action === 'capture' && !files.length) {
@@ -112,15 +119,20 @@ async function main([action, project, ...files]) {
     } finally { await client.end(); }
     return;
   }
-  if (action !== 'compare' || files.length !== 2) throw Error('Use capture PROJECT or compare PROJECT REVIEWED.json CANDIDATE.json.');
+  const services = action === 'preserve-services';
+  if ((!services && action !== 'compare') || files.length !== 2) {
+    throw Error('Use capture PROJECT, compare PROJECT REVIEWED.json CANDIDATE.json or preserve-services PROJECT SHIPPED.json CANDIDATE.json.');
+  }
   const [before, after] = await Promise.all(files.map(async file => {
     try { return JSON.parse(await readFile(file, 'utf8')); }
     catch { throw Error('Could not read a valid local catalog snapshot.'); }
   }));
-  const differences = compareCatalogs(project, before, after);
+  const differences = services ? compareServiceRelease(project, before, after) : compareCatalogs(project, before, after);
   if (differences.length) {
     console.log(differences.join('\n'));
     process.exitCode = 1;
+  } else if (services) {
+    console.log('Shipped service contracts preserved. Calendar and translation objects already exist. Do not replay their CREATE statements. Full catalog review still required.');
   } else console.log('Catalog matches the reviewed snapshot (' + after.objects.length + ' objects).');
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

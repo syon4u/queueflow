@@ -53,6 +53,15 @@ try {
     assert.doesNotMatch(url.pathname, /^\/(?:rest|auth|functions|storage|realtime)\//);
   }
   await context.setOffline(true);
+  const sample = await tab.goto(origin + '/demo/');
+  assert.ok(sample?.fromServiceWorker());
+  await tab.getByRole('button', {name: 'Join sample queue'}).click();
+  assert.equal(await tab.getByTestId('demo-wait').innerText(), '37 min');
+  assert.ok(cached.some(entry => entry.endsWith('.woff2')));
+  assert.ok(await tab.evaluate(async () => {
+    await document.fonts.ready;
+    return document.fonts.check('600 16px Inter') && document.fonts.check('700 32px "Bricolage Grotesque"');
+  }), 'Interface fonts are available offline');
   const offline = await tab.goto(origin + '/appointment-lookup');
   assert.ok(offline?.fromServiceWorker());
   await tab.getByRole('heading', {name:'Find My Appointment'}).waitFor();
@@ -60,6 +69,18 @@ try {
   await tab.getByRole('button', {name:'Find Appointment',exact:true}).click();
   await tab.getByRole('alert').filter({hasText:/./}).first().waitFor();
   await context.setOffline(false);
+  await tab.setViewportSize({width:320, height:640});
+  const footer = tab.getByRole('contentinfo');
+  const destinations = ['/customer', '/check-in', '/status', '/appointment-lookup'];
+  assert.deepEqual(await footer.locator('nav a').evaluateAll(links => links.map(a => a.pathname)), destinations);
+  await tab.getByRole('button', {name:'Menu',exact:true}).press('Enter');
+  const menu = tab.getByRole('dialog');
+  await menu.waitFor();
+  assert.deepEqual(await menu.locator('nav a').evaluateAll(links => links.map(a => a.pathname)), [...destinations, '/auth']);
+  await menu.getByRole('link', {name:'Check status'}).press('Enter');
+  await tab.waitForURL(origin + '/status');
+  await tab.locator('h1').waitFor();
+  console.log('PASS offline sample, bundled fonts, visitor links and keyboard navigation');
   await tab.goto(origin + '/pricing');
   await tab.getByRole('heading', {name:'Plans that grow with your queue'}).waitFor();
   console.log('PASS built service worker controlled an offline deep link, reported lookup failure and cached only static assets');

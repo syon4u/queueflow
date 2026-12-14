@@ -83,7 +83,7 @@ const HeroSection: React.FC = () => {
                   {t('public.hero.seePricing')}
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
-                <Link to="/customer" className="qf-btn qf-btn-outline-ink">
+                <Link to="/demo" reloadDocument className="qf-btn qf-btn-outline-ink">
                   {t('public.hero.tryDemo')}
                 </Link>
               </div>

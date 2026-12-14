@@ -2,12 +2,10 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
-import App from './App.tsx';
+import AppRouter from './AppRouter';
 import './index.css';
-import './i18n/i18n.ts';
 import { I18nextProvider } from 'react-i18next';
 import i18n from './i18n/i18n';
-import { MinimalAuthContext } from './context/AuthContext';
 
 // --- Service worker update strategy ----------------------------------------
 // sw.js is built with skipWaiting + clientsClaim (vite.config.ts), so a new
@@ -90,13 +88,8 @@ if (!container) {
 const root = createRoot(container);
 root.render(
   <React.StrictMode>
-    {/* AuthProvider lives in App.tsx (inside the Router). A second instance
-        here used to shadow it and double every auth/session request. */}
-    <MinimalAuthContext.Provider value={{ user: null, role: null }}>
-      <I18nextProvider i18n={i18n}>
-        <App />
-      </I18nextProvider>
-    </MinimalAuthContext.Provider>
+    <I18nextProvider i18n={i18n}>
+      <AppRouter />
+    </I18nextProvider>
   </React.StrictMode>
 );
-

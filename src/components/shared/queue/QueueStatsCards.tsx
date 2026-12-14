@@ -1,92 +1,44 @@
-
 import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useQueue } from '@/context/QueueContext';
-import { 
-  Users, 
-  Clock, 
-  CheckCircle, 
-  XCircle 
-} from 'lucide-react';
+import { useQueueCopy } from '@/components/staff/useQueueCopy';
+import { Users, UserCheck, Clock, CheckCircle, XCircle } from 'lucide-react';
 
 interface QueueStatsCardsProps {
   variant?: 'staff' | 'admin';
 }
 
 export const QueueStatsCards: React.FC<QueueStatsCardsProps> = ({ variant = 'staff' }) => {
-  const { stats } = useQueue();
-
-  // Metric definitions live in src/lib/dateRanges.ts (shared with /admin and /power-user).
-  const statsConfig = [
-    {
-      // stats.totalCustomers is the size of today's queue (useQueueData scopes
-      // rows with todayMetricsOrFilter), not an all-time customer count.
-      title: variant === 'admin' ? "In Today's Queue" : 'Queue Length',
-      value: variant === 'admin' ? stats.totalCustomers : stats.waitingCustomers,
-      icon: Users,
-      color: 'blue',
-      description: variant === 'admin' ? 'Arrived or resolved today' : 'Checked in, last 24 h'
+  const { stats, customers } = useQueue();
+  const copy = useQueueCopy();
+  // The employee RPC returns active visits over 24 h and resolved visits
+  // for the viewer's local day. Row searches do not change these counts.
+  const metrics = [
+    variant === 'admin' ? {
+      title: "In Today's Queue", value: stats.totalCustomers, icon: Users,
+      color: 'text-blue-800', description: 'Arrived or resolved today',
+    } : {
+      title: copy.serving, value: customers.filter(customer => customer.status === 'serving').length,
+      icon: UserCheck, color: 'text-blue-800', description: copy.recent,
     },
-    {
-      title: 'Currently Waiting',
-      value: stats.waitingCustomers,
-      icon: Clock,
-      color: 'orange',
-      description: 'Checked in, last 24 h'
-    },
-    {
-      title: 'Served Today',
-      value: stats.servedCustomers,
-      icon: CheckCircle,
-      color: 'green',
-      description: 'Completed today (local day)'
-    },
-    {
-      title: 'No-Shows',
-      value: stats.noShowCustomers,
-      icon: XCircle,
-      color: 'red',
-      description: 'Marked no-show today'
-    }
+    {title: copy.waiting, value: stats.waitingCustomers, icon: Clock, color: 'text-amber-800', description: copy.recent},
+    {title: copy.today, value: stats.servedCustomers, icon: CheckCircle, color: 'text-green-800', description: copy.localDay},
+    {title: copy.noShows, value: stats.noShowCustomers, icon: XCircle, color: 'text-red-800', description: copy.localDay},
   ];
 
-  const getColorClasses = (color: string) => {
-    const colorMap = {
-      blue: 'bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 text-blue-800',
-      orange: 'bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 text-orange-800',
-      green: 'bg-gradient-to-br from-green-50 to-green-100 border-green-200 text-green-800',
-      red: 'bg-gradient-to-br from-red-50 to-red-100 border-red-200 text-red-800'
-    };
-    return colorMap[color as keyof typeof colorMap];
-  };
-
-  const getIconColor = (color: string) => {
-    const iconColorMap = {
-      blue: 'text-blue-600',
-      orange: 'text-orange-600',
-      green: 'text-green-600',
-      red: 'text-red-600'
-    };
-    return iconColorMap[color as keyof typeof iconColorMap];
-  };
-
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-      {statsConfig.map((stat) => {
-        const IconComponent = stat.icon;
-        return (
-          <Card key={stat.title} className={getColorClasses(stat.color)}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-              <IconComponent className={`h-4 w-4 ${getIconColor(stat.color)}`} />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stat.value}</div>
-              <p className="text-xs mt-1 opacity-75">{stat.description}</p>
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border shadow-sm lg:grid-cols-4">
+      {metrics.map(({ title, value, icon: Icon, color, description }) => (
+        <div key={title} className="min-w-0 bg-card p-3 sm:p-4">
+          <dt className="flex items-center justify-between gap-1 text-sm font-medium">
+            {title}
+            <Icon className={'h-4 w-4 shrink-0 ' + color} aria-hidden />
+          </dt>
+          <dd>
+            <span className="block text-2xl font-semibold tabular-nums">{value}</span>
+            <span className="block text-xs text-slate-600">{description}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 };

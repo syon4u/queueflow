@@ -21,26 +21,28 @@ const LanguageSwitcher: React.FC = () => {
   const { i18n } = useTranslation();
 
   const changeLanguage = (lng: string) => {
-    i18n.changeLanguage(lng);
-    localStorage.setItem('i18nextLng', lng);
+    // The language detector already caches the choice when storage is available.
+    void i18n.changeLanguage(lng);
   };
 
-  const currentLanguage = languages.find(lang => lang.code === i18n.language) || languages[0];
+  const currentLanguage = languages.find(lang => lang.code === i18n.resolvedLanguage) || languages[0];
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm" className="min-h-11 min-w-11 gap-2">
-          <Globe className="h-4 w-4" />
-          <span className="hidden sm:inline">{currentLanguage.name}</span>
+          <Globe aria-hidden="true" className="h-4 w-4" />
+          <span lang={currentLanguage.code} className="sr-only sm:not-sr-only">{currentLanguage.name}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {languages.map((language) => (
           <DropdownMenuItem
             key={language.code}
+            lang={language.code}
+            aria-current={i18n.resolvedLanguage === language.code ? "true" : undefined}
             onClick={() => changeLanguage(language.code)}
-            className={i18n.language === language.code ? "bg-muted" : ""}
+            className={i18n.resolvedLanguage === language.code ? "bg-muted" : ""}
           >
             {language.name}
           </DropdownMenuItem>

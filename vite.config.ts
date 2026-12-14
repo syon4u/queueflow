@@ -2,7 +2,7 @@ import { defineConfig, loadEnv, type Plugin, type ResolvedConfig } from "vite";
 import { resolveTarget } from './src/integrations/supabase/config';
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import { copyFile } from "fs/promises";
+import { copyFile, mkdir } from "fs/promises";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -25,7 +25,15 @@ function spaFallback(): Plugin {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     async writeBundle() {
-      await copyFile(path.join(outDir, "index.html"), path.join(outDir, "404.html"));
+      const index = path.join(outDir, "index.html");
+      await copyFile(index, path.join(outDir, "404.html"));
+      // Demo links intentionally start a fresh document, including on Pages.
+      await mkdir(path.join(outDir, "demo"), { recursive: true });
+      await copyFile(index, path.join(outDir, "demo/index.html"));
+      for (const pkg of ["@fontsource-variable/inter", "@fontsource-variable/bricolage-grotesque",
+        "@fontsource-variable/merriweather", "@fontsource-variable/plus-jakarta-sans", "@fontsource/instrument-serif"]) {
+        await copyFile(path.resolve("node_modules", pkg, "LICENSE"), path.join(outDir, pkg.split("/")[1] + "-LICENSE.txt"));
+      }
     },
   };
 }
@@ -55,6 +63,7 @@ export default defineConfig(({ mode, command }) => {
       injectRegister: false,
       includeAssets: ['favicon.ico', 'pwa-192.png', 'pwa-512.png'],
       workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,

@@ -45,7 +45,10 @@ export async function checkServiceTranslations({page,origin,pool,ids}) {
   async function editorRegion() {
     await admin.getByRole('button',{name:/Locations & Services/}).first().click();
     await admin.getByRole('tab',{name:'Services',exact:true}).click();
-    await admin.getByRole('row').filter({hasText:fallback.name}).getByRole('button',{name:'Edit',exact:true}).click();
+    await admin.getByRole('row').filter({hasText:'Shared fixture'}).getByRole('cell',{name:/Available at all locations/}).waitFor();
+    const serviceRow = admin.getByRole('row').filter({hasText:fallback.name});
+    await serviceRow.getByRole('cell',{name:'Synthetic Office',exact:true}).waitFor();
+    await serviceRow.getByRole('button',{name:'Edit',exact:true}).click();
     return admin.getByRole('region',{name:'Visitor translations'});
   }
   let region = await editorRegion();
@@ -188,4 +191,22 @@ export async function checkServiceTranslations({page,origin,pool,ids}) {
   await tab.getByText(fallback.name,{exact:true}).first().waitFor();
   console.log('PASS clearing both fields restored the saved service without changing the ticket');
   console.log('PASS organization-entered content persisted, unassigned editors denied, global services protected and per-field fallback verified');
+
+  // No office may be silently chosen for a shared service. A different editor
+  // moving that service while this dialog is open must win over the stale draft.
+  await admin.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+  await admin.getByRole('row').filter({hasText:'Shared fixture'}).getByRole('button',{name:'Edit',exact:true}).click();
+  const dialog = admin.getByRole('dialog');
+  const picker = dialog.getByLabel('Location',{exact:true});
+  assert.equal(await picker.inputValue(),'');
+  assert.match(await picker.locator('option:checked').innerText(),/Available at all locations/);
+  const update = dialog.getByRole('button',{name:'Update',exact:true});
+  assert.ok(await update.isDisabled());
+  await picker.selectOption(ids.site);
+  assert.equal(await dialog.getByRole('region',{name:'Visitor translations'}).count(),0);
+  await pool.query('UPDATE services SET location_id=$1 WHERE id=$2',[office,shared]);
+  await update.click();
+  await admin.getByText(/Failed to update service/).first().waitFor();
+  assert.equal((await pool.query('SELECT location_id FROM services WHERE id=$1',[shared])).rows[0].location_id,office);
+  console.log('PASS explicit shared-service scope, stale move denied and concurrent assignment preserved');
 }

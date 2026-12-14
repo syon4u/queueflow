@@ -29,6 +29,7 @@
     "poll": "Refreshes every {{seconds}} seconds"
   },
   "layout": {
+    "darkMode": "Dark mode",
     "menu": "Menu",
     "staffDashboard": "Staff Dashboard",
     "staffDashboardDescription": "Manage appointments and queue",
@@ -95,7 +96,7 @@
     "headline": "Shorter lines. Calmer lobbies.",
     "subline": "QueueFlow lets customers book online or take a ticket at the kiosk, check in with a code, and follow their place in line from their phone or the lobby screen — while your staff call the next person from one dashboard.",
     "seePricing": "See pricing",
-    "tryDemo": "Try the live demo",
+    "tryDemo": "Try the interactive demo",
     "customerPrompt": "Here for an appointment?",
     "customerBook": "Book",
     "customerCheckIn": "Check in",
@@ -192,7 +193,7 @@
     "checkStatus": "Check Status",
     "checkInNow": "Check In Now",
     "talkToUs": "Talk to us",
-    "tryDemo": "Try the live demo",
+    "tryDemo": "Try the interactive demo",
     "headline": "Ready to run a calmer lobby?",
     "yourTurn": "Your turn."
   },

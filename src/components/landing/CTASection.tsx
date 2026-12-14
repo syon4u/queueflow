@@ -5,9 +5,7 @@ import * as m from 'motion/react-m';
 import { useInView, useReducedMotion } from 'motion/react';
 import { Mail } from 'lucide-react';
 import { CalledWords, Grain, MotionProvider, TicketNumber } from '@/components/landing/fx';
-
-export const CONTACT_EMAIL = 'info@garrickinternational.com';
-export const CONTACT_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('QueueFlow')}`;
+import { CONTACT_EMAIL, CONTACT_MAILTO } from '@/lib/contact';
 
 /** The visitor's own ticket: rolls once, from the number before it, when the section enters view. */
 const YOUR_TICKET = 47;
@@ -59,7 +57,7 @@ const CTASection: React.FC = () => {
               <Mail aria-hidden="true" className="size-4" />
               {t('public.cta.talkToUs')}
             </a>
-            <Link to="/customer" className="qf-btn qf-btn-outline-ink w-full sm:w-auto">
+            <Link to="/demo" reloadDocument className="qf-btn qf-btn-outline-ink w-full sm:w-auto">
               {t('public.cta.tryDemo')}
             </Link>
           </div>

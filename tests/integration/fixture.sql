@@ -16,7 +16,10 @@ CREATE TABLE locations (
   max_capacity integer, capacity_buffer integer, current_capacity integer DEFAULT 0
 );
 CREATE TABLE services (
-  id uuid PRIMARY KEY, name text, location_id uuid REFERENCES locations, duration integer,
+  -- Both foreign keys exist in the released catalog. Bare locations(name)
+  -- embeds from services are ambiguous, even though the columns match.
+  id uuid PRIMARY KEY, name text, location_id uuid REFERENCES locations ON DELETE SET NULL, duration integer,
+  CONSTRAINT fk_services_location FOREIGN KEY (location_id) REFERENCES locations ON DELETE CASCADE,
   description text, is_active boolean DEFAULT true, max_appointments_per_slot integer
 );
 CREATE TABLE customers (

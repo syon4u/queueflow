@@ -1,6 +1,6 @@
 
 import React, { Suspense } from 'react';
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute, AdminRoute, StaffRoute, PowerUserRoute } from '@/components/ProtectedRoute';
@@ -46,7 +46,6 @@ function SessionQueries({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <Router basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <div className="min-h-screen bg-background">
         <AuthProvider>
           <SessionQueries>
@@ -132,7 +131,6 @@ function App() {
           </SessionQueries>
         </AuthProvider>
       </div>
-    </Router>
   );
 }
 

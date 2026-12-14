@@ -58,12 +58,12 @@ describe('Landing Page Navigation', () => {
       expect(talkButton).toHaveAttribute('href', 'mailto:info@garrickinternational.com?subject=QueueFlow');
     });
 
-    it('renders the live demo button pointing at the booking flow', () => {
+    it('sends prospects to the interactive sample', () => {
       const { getByRole } = renderWithRouter(<CTASection />);
 
-      const demoButton = getByRole('link', { name: /try the live demo/i });
+      const demoButton = getByRole('link', { name: /try the interactive demo/i });
       expect(demoButton).toBeInTheDocument();
-      expect(demoButton).toHaveAttribute('href', '/customer');
+      expect(demoButton).toHaveAttribute('href', '/demo');
     });
 
     it('does not offer customer tasks (check in / status) in the buyer CTA', () => {

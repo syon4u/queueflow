@@ -1,19 +1,26 @@
 import React, { useRef, useState } from 'react';
 import { QueueConnectionNotice } from '@/components/shared/queue/QueueConnectionNotice';
 import { useQueue } from '@/context/QueueContext';
+import { useAuth } from '@/context/AuthContext';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Bell, Keyboard, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import StaffStatusSection from './StaffStatusSection';
-import { SharedQueueTable } from '@/components/shared/queue/SharedQueueTable';
 import EnhancedAppointmentTable from './EnhancedAppointmentTable';
 import { UnifiedQueueManagement } from '@/components/shared/queue/UnifiedQueueManagement';
 import { UndoActionButton } from './UndoActionButton';
 import { StaffAvailabilityControl } from './StaffAvailabilityControl';
 import DocumentsPanel from '@/components/documents/DocumentsPanel';
 import { useStaffNotifications } from '@/hooks/use-staff-notifications';
+import { useStaffQueueFilters } from './useStaffQueueFilters';
+
+function StaffQueue({ section }: { section: string }) {
+  const filters = useStaffQueueFilters();
+  return <UnifiedQueueManagement variant="staff" filters={filters} searchOnly={section === 'customer-search'}
+    showAllStatuses={section === 'enhanced-queue'} />;
+}
 
 interface StaffMainContentProps {
   activeSection: string;
@@ -29,6 +36,7 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
   onStatusChange
 }) => {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { queueConnection, queueReadFailed } = useQueue();
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxTitle = useRef<HTMLHeadingElement>(null);
@@ -36,23 +44,6 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
 
   const renderSectionContent = () => {
     switch (activeSection) {
-      case 'basic-queue':
-        return (
-          <div className="space-y-6">
-            <UnifiedQueueManagement 
-              variant="staff" 
-              showAdvancedControls={false}
-              showAllStatuses={false}
-            />
-          </div>
-        );
-
-      case 'enhanced-queue':
-        return <UnifiedQueueManagement variant="staff" showAllStatuses />;
-
-      case 'customer-search':
-        return <SharedQueueTable searchable showAllStatuses />;
-
       case 'appointments':
         return <EnhancedAppointmentTable />;
 
@@ -60,15 +51,8 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
         return <DocumentsPanel />;
 
       default:
-        return (
-          <div className="space-y-6">
-            <UnifiedQueueManagement 
-              variant="staff" 
-              showAdvancedControls={false}
-              showAllStatuses={false}
-            />
-          </div>
-        );
+        // Do not retain a person's search terms across accounts or sections.
+        return <StaffQueue key={user?.id + activeSection} section={activeSection} />;
     }
   };
 
@@ -152,9 +136,9 @@ export const StaffMainContent: React.FC<StaffMainContentProps> = ({
       <QueueConnectionNotice connection={queueReadFailed ? 'stale' : queueConnection} />
 
       {/* Content */}
-      <div className="p-3 sm:p-6 space-y-6">
+      <div className="p-3 sm:p-6 space-y-4">
         {/* Status and Availability Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <StaffStatusSection onStatusChange={onStatusChange} />
           <StaffAvailabilityControl />
         </div>
